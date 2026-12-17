@@ -1,0 +1,27 @@
+# Local and secret material
+.env
+*.local.md
+*.local.yaml
+*.pem
+*.key
+kubeconfig*
+cosign.key
+# Generated
+*.log
+tmp/
+out/
+# Jekyll (tutorial site)
+tutorial/_site/
+tutorial/.jekyll-cache/
+tutorial/.jekyll-metadata
+tutorial/vendor/
+.bundle/
+# Node (diagram / deck tooling)
+node_modules/
+# Python (deck tooling via python-pptx/python-docx)
+.venv/
+__pycache__/
+# IDE / OS
+.idea/
+.vscode/
+.DS_Store
