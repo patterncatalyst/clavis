@@ -1,16 +1,55 @@
-# Tutorial
+<!--
+  Top-level README for the GitHub repo landing page. Jekyll excludes this file
+  from the built site (see _config.yml `exclude`), so it never renders as a page.
+  When scaffolding a project, REPLACE every <PLACEHOLDER> and delete the parts
+  that do not apply. Keep it voice-clean: no em-dash, no ban-tier phrasing.
+-->
 
-The chapter-based clavis tutorial site, built with the house Jekyll template
-(`lgtm-tutorial` / `lgtm-jekyll`). It is the primary way to read and learn
-clavis end to end.
+# <PROJECT_TITLE>
 
-Chapters follow the build arc (survey and pins, the two build lanes, signing,
-scanning, GitOps delivery, observability, and the field-application,
-Hummingbird, RHTAP, and AI-remediation sections). Each chapter carries a
-runnable example — the three build and delivery repos — and the matching step
-of the walkthrough demo in [`../demo/`](../demo/).
+<ONE_LINE_DESCRIPTION>
 
-Every step is marked **CRC-provable** or **needs-FIPS-cluster** so the tutorial
-stays honest about what has been demonstrated.
+**Live site:** https://<GITHUB_OWNER>.github.io/<REPO_SLUG>/
 
-Not yet scaffolded; this directory is the reserved home for it (plan S11).
+## What this is
+
+<A short paragraph: who it is for and what they will be able to do by the end.>
+
+## Prerequisites
+
+<List the local tools and versions. Point at scripts/check-prereqs.sh if present.
+Chapter 0 covers setup in full.>
+
+## Build and test
+
+<The real commands a reader runs. For example:>
+
+```sh
+./scripts/build.sh
+./scripts/verify.sh
+```
+
+## Reading the site locally
+
+```sh
+bundle install
+bundle exec jekyll serve
+```
+
+## Layout
+
+| Path | Contents |
+| --- | --- |
+| `_docs/` | Chapters (`NN-*.md`) |
+| `_parts/` | Part landing pages |
+| `examples/` | Runnable example per hands-on chapter (if any) |
+| `diagrams/` | Paired `.svg` + `.excalidraw` figures |
+| `_plans/` | Build plans and verification status (not published) |
+
+## Status
+
+<What is done, what is still to come.>
+
+## License
+
+<LICENSE_NAME>. See [LICENSE](LICENSE).
