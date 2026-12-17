@@ -25,3 +25,4 @@ __pycache__/
 .idea/
 .vscode/
 .DS_Store
+tutorial/Gemfile.lock
