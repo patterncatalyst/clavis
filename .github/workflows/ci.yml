@@ -18,9 +18,22 @@ jobs:
           done
           jq -e . renovate.json >/dev/null
 
+  jekyll:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.3"
+          working-directory: tutorial
+          bundler-cache: true
+      - name: Build the tutorial site
+        working-directory: tutorial
+        run: bundle exec jekyll build --baseurl ""
+
   ci-ok:
     if: always()
-    needs: [scaffold]
+    needs: [scaffold, jekyll]
     runs-on: ubuntu-latest
     steps:
       - name: All needed jobs succeeded or were skipped

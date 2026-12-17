@@ -1,0 +1,123 @@
+---
+title: "The scan gate"
+order: 9
+part: Supply-chain integrity
+description: "Fail the pipeline on fixable vulnerabilities with roxctl image check, run it against an offline vulnerability database in the air gap, and understand why the gate fails open when Central has no enforced policy."
+duration: 40 minutes
+---
+
+## Learning objectives
+
+By the end of this chapter you can:
+
+- Read the `clavis-scan-gate` Task and explain how a non-zero `roxctl` exit becomes a failed pipeline.
+- Say why the pipeline does not name policies, and where enforcement is configured.
+- Explain the one condition under which this gate passes an image it should have stopped.
+- Describe what "only as fresh as the last upload" means for the air-gapped lane.
+
+## Diagram
+
+{% include excalidraw.html file="java-pipeline-flow" alt="Pipeline flow from create-buildrun and await-buildrun through syft-sbom and scan-gate to emit-image, after which Tekton Chains signs the image" caption="Figure 9.1: The scan-gate task sits between the SBOM and the emit step. Nothing after it runs if it fails." %}
+
+## Why this matters
+
+A signature says who built an image. It says nothing about whether the image is safe to run. The gate is the step that turns "a scanner has an opinion" into "the pipeline stops". The task that does it matters less than its dependency on configuration that lives outside the pipeline. A gate that looks green while enforcing nothing is worse than no gate, so that dependency gets its own section.
+
+The task is `tekton/tasks/scan-gate.yaml` in the [clavis-java repository](https://github.com/patterncatalyst/clavis-java). The air-gapped variant is `tekton/task-scan-gate.yaml` in [clavis-python](https://github.com/patterncatalyst/clavis-python).
+
+## How the Task works
+
+### Parameters
+
+```yaml
+params:
+  - name: image-url
+  - name: image-digest
+  - name: central-endpoint        # StackRox Central host:port
+  - name: central-token-secret    # default: stackrox-roxctl-token, key "token"
+  - name: insecure-skip-tls-verify  # default "false"
+  - name: roxctl-image            # pinned by tag and digest
+```
+
+The image is again `repo@digest`, built from the await task's `BUILT_REPO` and `BUILT_SHA` results. Central evaluates that exact image, and the later signature covers the same digest.
+
+The API token comes from a Secret, referenced by name. The Task never sees the token value in its parameters, so it does not appear in the PipelineRun spec or in the task's logged command line. The token needs only the permission to run image checks. `insecure-skip-tls-verify` exists for one case: a local OpenShift cluster whose Central route uses a self-signed certificate. It defaults to `"false"` and should stay that way anywhere else.
+
+`roxctl-image` is pinned to StackRox 5.0.2 by digest, matching the Central version the survey pins. A client that is newer or older than its Central is a common source of confusing failures, so the match is deliberate.
+
+### The step
+
+```yaml
+script: |
+  #!/bin/bash
+  set -euo pipefail
+  args=(image check --endpoint "$CENTRAL" --image "$IMAGE" --output table --send-notifications=false)
+  [[ "$INSECURE" == "true" ]] && args+=(--insecure-skip-tls-verify)
+  echo "roxctl ${args[*]}"
+  roxctl "${args[@]}"
+```
+
+Parameters reach the script through environment variables (`CENTRAL`, `IMAGE`, `INSECURE`, and `ROX_API_TOKEN` from the Secret) instead of being substituted into the script text. A parameter value containing a quote or a semicolon is then just data, not shell syntax. The command is built as a bash array for the same reason: each element stays one argument.
+
+`set -euo pipefail` is what makes the gate a gate. `roxctl image check` exits non-zero when a violated policy is enforced at the build stage. Under `set -e` that exit code ends the script, the step fails, the Task fails, and Tekton skips every task that runs after it. There is no explicit `if` or `exit 1`, because the tool's own exit status is the decision.
+
+`--output table` prints a readable violation list into the task log, which is where a developer looks first. `--send-notifications=false` stops a pipeline check from paging anyone through Central's notifiers.
+
+### No policy flag
+
+`roxctl image check` has no option to select policies. It evaluates every policy that applies to the build stage and fails if one of them has enforcement set to "fail the build". The pipeline therefore cannot say "block on fixable CVEs". It can only ask Central for its verdict.
+
+The policy that matters here, fixable CVEs at or above a chosen severity, is configured in Central. clavis keeps that configuration as policy-as-code in the GitOps repository so it is reviewed and versioned like anything else. "Fail on fixable" is attractive because it is actionable: the finding has a patch available, so blocking is a request the team can satisfy. Blocking on unfixable CVEs would stall every build on problems nobody can resolve yet.
+
+## The gate depends on Central enforcement
+
+<div class="callout">
+  <p class="callout__title">The gate fails open</p>
+  <p><code>roxctl image check</code> exits 0 when no enforced build-stage policy exists. If Central is reachable but unconfigured, this task passes every image, including ones with known fixable critical CVEs. Nothing in the pipeline will tell you.</p>
+</div>
+
+The failure mode is quiet. The token is valid, the endpoint answers, the table prints, and the exit code is zero, because from Central's point of view nothing was violated: no policy was asking for enforcement. A fresh Central install, a policy edited from "fail the build" to "inform", or a policy that was disabled during an incident all produce the same green result.
+
+The consequence is a dependency that is hard to spot. The enforced fixable-CVE policy in Central is a hard prerequisite of the signing chapter that follows, because a signature after a gate that enforced nothing is a signature on an unchecked image. Treat the policy as part of the pipeline's contract even though it is configured elsewhere.
+
+What clavis does about it today is document it. An in-pipeline preflight that asserts an enforced build-stage policy exists before running the check is planned, but it needs a live cluster to test and is not written yet. Until then, verify enforcement directly: run the gate against an image you know carries a fixable CVE and confirm it fails. That negative test is the only proof the gate can stop anything.
+
+## The air-gapped variant
+
+The Python lane's task is the same check with one difference that changes what the result means. There is no live feed. Central's scanner matches images against a vulnerability database that was uploaded to it offline, from a bundle carried across the gap.
+
+```yaml
+description: >-
+  ... Central's Scanner V4 matches against the vulnerability DB that was
+  uploaded OFFLINE (no live feed); the gate result is only as fresh as that upload.
+```
+
+A pass in the air gap means "no fixable CVE known as of the last database upload". A CVE published yesterday is invisible until the next bundle arrives. That is a property of the environment and not a bug in the task, but it should shape operations: record the database date, upload on a cadence, and treat a stale database as a finding in its own right.
+
+That variant passes `--insecure-skip-tls-verify=$(params.insecure-skip-tls-verify)` directly as an argument and takes the roxctl image by digest, noting it should be mirrored internally. In the gap, the image reference must point at a registry the cluster can reach.
+
+## What is provable where
+
+| Claim | Status |
+|---|---|
+| The Task YAML parses and the command line is built correctly | Provable locally |
+| A violated enforced policy fails the task and skips emit-image | Needs a cluster running Central |
+| The gate stops an image with a fixable CVE | Needs a cluster, with the enforced policy applied |
+| Offline database upload and matching in the gap | Needs a cluster, with an uploaded bundle |
+
+## What you learned
+
+- The gate is one `roxctl image check` whose exit code, under `set -e`, decides the pipeline.
+- Policy selection is not in the pipeline. Enforcement is configured in Central, and the gate fails open if it is not.
+- In the air gap the verdict is only as current as the last offline database upload.
+
+The next chapter explains why the emit task comes after this gate, and how that ordering decides what gets signed.
+
+## For deeper coverage
+
+- The StackRox and Red Hat Advanced Cluster Security documentation for `roxctl image check`, build-stage policies, and offline vulnerability updates.
+- NIST SP 800-190, Application Container Security Guide, on image vulnerability management.
+
+---
+
+*Verification status: <span class="status status--unverified">unverified</span>. The tasks parse and the command construction is straightforward, but neither has run against a live Central. The behaviour to confirm first is the negative test: an image with a fixable CVE must fail the gate once the enforced policy is applied, and must pass when it is not.*
