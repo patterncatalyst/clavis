@@ -23,7 +23,7 @@ permalink: /diagrams/
     <span class="hero__eyebrow">Diagrams</span>
     <h1>Every figure, on one page.</h1>
     <p class="hero__lead">
-      The 1 diagrams from the tutorial, in reading order. Each one renders
+      The 9 diagrams from clavis, in reading order. Each one renders
       inline here and ships a paired <code>.excalidraw</code> source you can
       open on excalidraw.com and edit.
     </p>
@@ -33,7 +33,15 @@ permalink: /diagrams/
 <section class="section">
   <div class="container">
     <div class="diagram-gallery">
-      {%- include excalidraw.html file="my-diagram" alt="A thorough description of the diagram for accessibility." caption="Figure 1.1 — what the diagram shows" -%}
+      {%- include excalidraw.html file="remediation-loop" alt="A closed loop. A CVE is found in a running image, remediated in the connected Java build, carried across the air gap, rebuilt in the Python build, signed, scan-gated, delivered by Argo CD, observed, and the loop closes when the re-scan is clean." caption="Figure 1.1: The remediation loop" -%}
+      {%- include excalidraw.html file="four-repos" alt="Four repos arranged across two trust boundaries. clavis-java on the connected low side, clavis-python on the air-gapped high side, with the air gap between them. clavis-gitops is the shared delivery layer. clavis is the umbrella holding the tutorial, presentation, and demo scripts." caption="Figure 1.2: The four repos and the two trust boundaries" -%}
+      {%- include excalidraw.html file="crc-vs-fips-split" alt="Two columns. Left, CRC-provable: build, sign, scan, deliver, observe. Right, needs a FIPS cluster: FIPS module active, Java TLS handshake under the FIPS filter, and no bundled crypto for CMVP." caption="Figure 2.1: What a local cluster proves and what needs a FIPS cluster" -%}
+      {%- include excalidraw.html file="multistage-build" alt="A multi-stage container build. A build stage on a UBI base image holds the compiler and build tools and produces the application artifacts. Only those artifacts are copied into a minimal runtime stage, which ships without the compiler or build tools." caption="Figure 4.1: Multi-stage build. The build stage compiles; the runtime stage only runs." -%}
+      {%- include excalidraw.html file="java-pipeline-flow" alt="The Java pipeline as a left-to-right flow: create-buildrun, then await-buildrun which produces BUILT_REPO and BUILT_SHA, then syft-sbom, then scan-gate using roxctl, then emit-image which produces IMAGE_URL and IMAGE_DIGEST, which Tekton Chains signs." caption="Figure 5.1: The Java pipeline. Only emit-image produces results Chains will sign." -%}
+      {%- include excalidraw.html file="airgap-transfer-gate" alt="Three stages left to right. Low side: curate a mirror and a hashed lock file. Verified transfer gate: checksum and signature check on the bundle. High side: build with no index and required hashes from the internal mirror only." caption="Figure 7.1: Curate on the low side, verify at the gate, build on the high side from the mirror only." -%}
+      {%- include excalidraw.html file="emit-after-gate-chains" alt="Task chain showing await-buildrun emitting BUILT_REPO and BUILT_SHA which Chains ignores, the scan gate, and the post-gate emit-image task emitting IMAGE_URL and IMAGE_DIGEST which Chains signs; a failed gate stops before emit-image" caption="Figure 10.1: Only the task after the gate emits results whose names Chains recognises. A failed gate means that task never runs." -%}
+      {%- include excalidraw.html file="productized-swap" alt="Hand-rolled to productized mapping: StackRox to RHACS, Shipwright to OpenShift Builds, key-based cosign to Trusted Artifact Signer, with Konflux pipelines and Enterprise Contract above" caption="Figure 20.1: The productized swaps for the hand-rolled clavis components" -%}
+      {%- include excalidraw.html file="ai-remediation-overlay" alt="AI remediation overlay: the AI proposes changes at the edges, the policy engine runs gates at build, merge, and admission, and GitOps records each outcome, with one human review step" caption="Figure 21.1: AI proposes, the policy engine disposes, GitOps records" -%}
     </div>
   </div>
 </section>

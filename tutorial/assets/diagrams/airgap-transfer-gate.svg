@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 340" font-family="'Red Hat Text', system-ui, sans-serif" role="img">
+<defs><marker id="a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#555"/></marker><marker id="am" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#b8650a"/></marker></defs>
+<rect x="20" y="20" width="500" height="190" rx="12" fill="#fafafa" stroke="#ddd"/>
+<text x="32" y="40" font-size="12" font-weight="700" fill="#1d1d1d">Low side (connected)</text>
+<rect x="820" y="20" width="260" height="190" rx="12" fill="#fafafa" stroke="#ddd"/>
+<text x="832" y="40" font-size="12" font-weight="700" fill="#1d1d1d">High side (air-gapped)</text>
+<rect x="40" y="70" width="210" height="80" rx="9" fill="#eef4fb" stroke="#2f6db5" stroke-width="2"/>
+<text x="145.0" y="108.0" font-size="13.5" font-weight="700" fill="#111111" text-anchor="middle">Curate</text>
+<text x="145.0" y="125.0" font-size="11.5" fill="#555555" text-anchor="middle">mirror dependencies</text>
+<rect x="290" y="70" width="210" height="80" rx="9" fill="#eef4fb" stroke="#2f6db5" stroke-width="2"/>
+<text x="395.0" y="108.0" font-size="13.5" font-weight="700" fill="#111111" text-anchor="middle">Hashed lock</text>
+<text x="395.0" y="125.0" font-size="11.5" fill="#555555" text-anchor="middle">every artifact pinned</text>
+<rect x="590" y="70" width="200" height="80" rx="9" fill="#fff8ef" stroke="#e8870c" stroke-width="2"/>
+<text x="690.0" y="108.0" font-size="13.5" font-weight="700" fill="#111111" text-anchor="middle">Verified transfer gate</text>
+<text x="690.0" y="125.0" font-size="11.5" fill="#555555" text-anchor="middle">checksum + signature</text>
+<rect x="850" y="70" width="210" height="80" rx="9" fill="#ffffff" stroke="#111111" stroke-width="2"/>
+<text x="955.0" y="108.0" font-size="13.5" font-weight="700" fill="#111111" text-anchor="middle">High-side build</text>
+<text x="955.0" y="125.0" font-size="11.5" fill="#555555" text-anchor="middle">--no-index --require-hashes</text>
+<rect x="590" y="250" width="200" height="60" rx="9" fill="#ffffff" stroke="#999999" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="690.0" y="278.0" font-size="13.5" font-weight="700" fill="#111111" text-anchor="middle">Rejected</text>
+<text x="690.0" y="295.0" font-size="11.5" fill="#555555" text-anchor="middle">transfer halts</text>
+<path d="M250,110.0 L290,110.0" fill="none" stroke="#555" stroke-width="2" marker-end="url(#a)"/>
+<path d="M500,110.0 L590,110.0" fill="none" stroke="#b8650a" stroke-width="2" marker-end="url(#am)"/>
+<path d="M790,110.0 L850,110.0" fill="none" stroke="#b8650a" stroke-width="2" marker-end="url(#am)"/>
+<path d="M690.0,150 L690.0,250" fill="none" stroke="#555" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#a)"/>
+<text x="724.0" y="200.0" font-size="11" fill="#ffffff" stroke="#ffffff" stroke-width="3" paint-order="stroke" text-anchor="middle">mismatch</text>
+<text x="724.0" y="200.0" font-size="11" fill="#555" text-anchor="middle">mismatch</text>
+<text x="690" y="55" font-size="11" fill="#b8650a" text-anchor="middle" font-weight="700">AIR-GAP BOUNDARY</text>
+</svg>

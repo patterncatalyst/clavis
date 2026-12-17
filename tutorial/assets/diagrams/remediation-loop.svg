@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 340" font-family="'Red Hat Text', system-ui, sans-serif" role="img">
+<defs><marker id="a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#555"/></marker><marker id="am" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#b8650a"/></marker></defs>
+<rect x="40" y="50" width="220" height="74" rx="9" fill="#ffffff" stroke="#111111" stroke-width="2"/>
+<text x="150.0" y="85.0" font-size="13.5" font-weight="700" fill="#111111" text-anchor="middle">CVE found</text>
+<text x="150.0" y="102.0" font-size="11.5" fill="#555555" text-anchor="middle">in the running image</text>
+<rect x="340" y="50" width="220" height="74" rx="9" fill="#eef4fb" stroke="#2f6db5" stroke-width="2"/>
+<text x="450.0" y="85.0" font-size="13.5" font-weight="700" fill="#111111" text-anchor="middle">Remediate in Java</text>
+<text x="450.0" y="102.0" font-size="11.5" fill="#555555" text-anchor="middle">low side</text>
+<rect x="640" y="50" width="220" height="74" rx="9" fill="#fff8ef" stroke="#e8870c" stroke-width="2"/>
+<text x="750.0" y="85.0" font-size="13.5" font-weight="700" fill="#111111" text-anchor="middle">Carry across air gap</text>
+<text x="750.0" y="102.0" font-size="11.5" fill="#555555" text-anchor="middle">verified transfer</text>
+<rect x="940" y="50" width="220" height="74" rx="9" fill="#ffffff" stroke="#111111" stroke-width="2"/>
+<text x="1050.0" y="85.0" font-size="13.5" font-weight="700" fill="#111111" text-anchor="middle">Python build</text>
+<text x="1050.0" y="102.0" font-size="11.5" fill="#555555" text-anchor="middle">high side</text>
+<rect x="940" y="220" width="220" height="74" rx="9" fill="#fff8ef" stroke="#e8870c" stroke-width="2"/>
+<text x="1050.0" y="255.0" font-size="13.5" font-weight="700" fill="#111111" text-anchor="middle">Sign</text>
+<text x="1050.0" y="272.0" font-size="11.5" fill="#555555" text-anchor="middle">Chains, key-based cosign</text>
+<rect x="640" y="220" width="220" height="74" rx="9" fill="#ffffff" stroke="#111111" stroke-width="2"/>
+<text x="750.0" y="255.0" font-size="13.5" font-weight="700" fill="#111111" text-anchor="middle">Scan gate</text>
+<text x="750.0" y="272.0" font-size="11.5" fill="#555555" text-anchor="middle">policy check</text>
+<rect x="340" y="220" width="220" height="74" rx="9" fill="#ffffff" stroke="#111111" stroke-width="2"/>
+<text x="450.0" y="255.0" font-size="13.5" font-weight="700" fill="#111111" text-anchor="middle">Deliver</text>
+<text x="450.0" y="272.0" font-size="11.5" fill="#555555" text-anchor="middle">Argo CD from Git</text>
+<rect x="40" y="220" width="220" height="74" rx="9" fill="#ffffff" stroke="#111111" stroke-width="2"/>
+<text x="150.0" y="255.0" font-size="13.5" font-weight="700" fill="#111111" text-anchor="middle">Observe</text>
+<text x="150.0" y="272.0" font-size="11.5" fill="#555555" text-anchor="middle">re-scan running image</text>
+<path d="M260,87.0 L340,87.0" fill="none" stroke="#555" stroke-width="2" marker-end="url(#a)"/>
+<path d="M560,87.0 L640,87.0" fill="none" stroke="#555" stroke-width="2" marker-end="url(#a)"/>
+<path d="M860,87.0 L940,87.0" fill="none" stroke="#555" stroke-width="2" marker-end="url(#a)"/>
+<path d="M1050.0,124 L1050.0,220" fill="none" stroke="#b8650a" stroke-width="2" marker-end="url(#am)"/>
+<path d="M940,257.0 L860,257.0" fill="none" stroke="#b8650a" stroke-width="2" marker-end="url(#am)"/>
+<path d="M640,257.0 L560,257.0" fill="none" stroke="#555" stroke-width="2" marker-end="url(#a)"/>
+<path d="M340,257.0 L260,257.0" fill="none" stroke="#555" stroke-width="2" marker-end="url(#a)"/>
+<path d="M150.0,220 L150.0,124" fill="none" stroke="#b8650a" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#am)"/>
+<text x="146.0" y="172.0" font-size="11" fill="#ffffff" stroke="#ffffff" stroke-width="3" paint-order="stroke" text-anchor="middle">clean re-scan closes the loop</text>
+<text x="146.0" y="172.0" font-size="11" fill="#b8650a" text-anchor="middle">clean re-scan closes the loop</text>
+<text x="600" y="320" font-size="11" fill="#555555" text-anchor="middle">A fix is done only when the next scan of the running image is clean</text>
+</svg>

@@ -5,14 +5,14 @@ title: Home
 
 <section class="hero">
   <div class="container">
-    <span class="hero__eyebrow">Rust · Aya · eBPF · Fedora 44</span>
+    <span class="hero__eyebrow">Supply chain · FIPS · Air-gapped · OpenShift</span>
     <h1 class="hero__title">{{ site.title }}</h1>
-    <p class="hero__lead">{{ site.description }}</p>
+    <p class="hero__lead">{{ site.description }} A CVE found in a running image is fixed in a connected build, carried across an air gap, and delivered through a signed, scanned, GitOps-driven pipeline.</p>
     <div class="hero__cta">
       <a class="btn btn--primary"
          href="{{ '/docs/00-outline/' | relative_url }}">Start the tutorial →</a>
       <a class="btn btn--secondary"
-         href="{{ '/docs/01-prerequisites/' | relative_url }}">Set up the lab</a>
+         href="{{ '/docs/00-index/' | relative_url }}">Browse all chapters</a>
       <a class="btn btn--secondary"
          href="https://github.com/{{ site.github_username }}/{{ site.github_repo }}"
          rel="noopener">View on GitHub ↗</a>
@@ -23,10 +23,10 @@ title: Home
 <section class="section-tight">
   <div class="container">
     <div class="stats">
-      <div class="stat"><span class="stat__value">🦀</span><span class="stat__label">Kernel &amp; user space, both in Rust with Aya</span></div>
-      <div class="stat"><span class="stat__value">VM</span><span class="stat__label">Deploy to a Fedora 44 KVM target — never to your laptop kernel</span></div>
-      <div class="stat"><span class="stat__value">📊</span><span class="stat__label">Output to Grafana via OpenTelemetry (Tempo + Mimir + Loki)</span></div>
-      <div class="stat"><span class="stat__value">🐍</span><span class="stat__label">Client load drivers in Python 3.14, all in Docker</span></div>
+      <div class="stat"><span class="stat__value">2</span><span class="stat__label">Build lanes: connected Java on the low side, air-gapped Python on the high side</span></div>
+      <div class="stat"><span class="stat__value">🔑</span><span class="stat__label">Key-based cosign signing through Tekton Chains</span></div>
+      <div class="stat"><span class="stat__value">UBI</span><span class="stat__label">Quarkus and FastAPI services on UBI 10 images</span></div>
+      <div class="stat"><span class="stat__value">GitOps</span><span class="stat__label">Argo CD and Rollouts deliver to OpenShift, StackRox gates admission</span></div>
     </div>
   </div>
 </section>
@@ -35,15 +35,16 @@ title: Home
   <div class="container">
     <h2 class="section-heading">What this tutorial is</h2>
     <p class="section-sub">
-      A chapter-based, hands-on path to writing real eBPF programs in Rust
-      with <a href="https://aya-rs.dev/">Aya</a>. You build each program on
-      your Fedora 44 laptop, deploy it to a disposable Fedora 44 KVM virtual
-      machine (so a bad program never touches your working kernel), drive load
-      from Python 3.14 clients running in Docker, and watch traces, metrics,
-      and logs land in Grafana through OpenTelemetry. It assumes you have read
-      <em>The Rust Programming Language</em> — this is not a Rust tutorial.
-      All container images are UBI-based; all kernel tooling (bpftool, bpftrace,
-      bcc) comes from Fedora/Red&nbsp;Hat repositories.
+      clavis is a runnable reference build of a closed-loop
+      vulnerability-remediation supply chain for regulated, FIPS, and partly
+      air-gapped environments. A fix is built in a connected Java lane,
+      carried across the gap into a Python lane, and delivered to OpenShift
+      with an SBOM, a scan gate, and a signature. The loop closes when the
+      fixed image is running and the scanner confirms it. Three companion
+      repositories hold the runnable code; this tutorial explains each piece
+      and the decisions behind it. Start with the
+      <a href="{{ '/docs/00-outline/' | relative_url }}">Outline</a>, or pick a
+      Part below.
     </p>
 
     {%- comment -%}
