@@ -41,4 +41,4 @@ All of this step is CRC-provable.
 ## Reference
 
 - [Chapter 15: Argo CD and Rollouts]({{ '/docs/15-argocd-and-rollouts/' | relative_url }})
-- [Demo script](https://github.com/{{ site.github_username }}/clavis/tree/main/demo)
+- [Demo script](https://github.com/{{ site.github_username }}/{{ site.github_repo }}/tree/main/demo)

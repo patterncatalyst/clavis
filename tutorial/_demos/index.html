@@ -33,6 +33,7 @@ permalink: /demos/
             <span class="chip chip--accent">Needs FIPS cluster</span>
           {%- else -%}
             <span class="chip">CRC-provable</span>
+            {%- if d.fips_partial %} <span class="chip chip--accent">part needs a FIPS cluster</span>{% endif -%}
           {%- endif -%}
         </td>
       </tr>

@@ -12,13 +12,13 @@ if [ -n "${CLAVIS_DEMO_LIB_LOADED:-}" ]; then
 fi
 CLAVIS_DEMO_LIB_LOADED=1
 
-CYAN='\033[0;36m'
-GREEN='\033[0;32m'
-RED='\033[0;31m'
-YELLOW='\033[1;33m'
-BLUE='\033[0;34m'
-BOLD='\033[1m'
-RESET='\033[0m'
+CYAN=$'\033[0;36m'
+GREEN=$'\033[0;32m'
+RED=$'\033[0;31m'
+YELLOW=$'\033[1;33m'
+BLUE=$'\033[0;34m'
+BOLD=$'\033[1m'
+RESET=$'\033[0m'
 
 # EXPLAIN=1 prints the narration and the commands without running them.
 EXPLAIN="${CLAVIS_EXPLAIN:-0}"
@@ -55,6 +55,16 @@ pause() {
     read -rp "$(printf '%b' "  ${YELLOW}> ${*:-Press Enter to continue}${RESET} ")" _ || true
 }
 
+# Final success line. In explain mode nothing ran, so the line says so and
+# cannot be pasted as evidence of a real run.
+ok_final() {
+    if [ "$EXPLAIN" = "1" ]; then
+        printf '%b\n' "  ${YELLOW}[EXPLAIN] $* (narration only, nothing was run)${RESET}"
+    else
+        ok "$*"
+    fi
+}
+
 # Label what a step proves.
 PROVES() {
     printf '%b\n' "  ${BOLD}Proves:${RESET} $*"
@@ -70,7 +80,7 @@ needs_fips_cluster() {
 
 # Print a command, then run it unless in explain mode.
 run() {
-    printf '%b\n' "  ${BOLD}\$ $*${RESET}"
+    printf '%s  $ %s%s\n' "$BOLD" "$*" "$RESET"
     if [ "$EXPLAIN" = "1" ]; then
         return 0
     fi
@@ -80,7 +90,7 @@ run() {
 # Print a command that is shown for the reader but never executed
 # (for example, an expected failure that would abort under set -e).
 show() {
-    printf '%b\n' "  ${BOLD}\$ $*${RESET}"
+    printf '%s  $ %s%s\n' "$BOLD" "$*" "$RESET"
 }
 
 # Parse the flags every step script accepts.

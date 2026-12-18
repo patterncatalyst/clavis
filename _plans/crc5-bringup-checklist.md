@@ -1,0 +1,69 @@
+# CRC 5 bring-up checklist (deferred review findings)
+
+Cluster-dependent findings from the dual review (secops + devops) of the
+walkthrough demo. These need a live CRC 5 cluster to verify, so they are fixed
+during bring-up, not blind-edited now. The cluster-independent findings were
+fixed before merge.
+
+## Must fix while standing up CRC 5 (would fail on first contact)
+
+- **Operator install / Manual approval** (devops 2, secops T3): `oc apply -k` +
+  `oc wait ...=AtLatestKnown` will hang if Subscriptions are Manual, and only
+  watches `openshift-operators`. GitOps/ACS install into their own namespaces.
+  Add an approve-only-the-named-InstallPlan loop and assert pinned CSVs reach
+  `Succeeded`, or point to clavis-gitops and name the path.
+- **oc-env across subprocesses** (devops 12): `run-all.sh` runs each step as a
+  subprocess, so `eval "$(crc oc-env)"` in step 1 does not put `oc` on PATH for
+  later steps; `require_crc` then fails. Resolve once in `lib.sh` or add
+  `$HOME/.crc/bin` to PATH.
+- **crc config needs stop** (devops 12): `crc config set cpus/memory/disk-size`
+  on a running VM needs `crc stop` first; the PRESENTER-GUIDE assumes CRC is
+  already running. Reconcile.
+- **tkn workspaces** (devops 4): `tkn pipeline start clavis-python` supplies no
+  workspaces; `clavis-python/tekton/pipeline.yaml` requires `sbom` and optional
+  `registry-auth`. Add `--workspace`. Create/define `sbom-pvc.yaml` and the
+  `clavis-registry-auth` Secret (referenced in demo-02 but created nowhere).
+- **In-cluster registry hostname** (devops 8): `cosign verify` / `oras discover`
+  run on the workstation against `image-registry.openshift-image-registry.svc:5000`,
+  which does not resolve off-cluster. Use the registry route with `oc registry
+  login`, or run via `oc debug`/a pod.
+- **oc rsync target** (devops 5): `oc rsync bundle/ deploy/pypi-mirror:/data`
+  needs a pod name, not `deploy/<name>`, and rsync/tar in the container. Resolve
+  the pod with `oc get pod -l ... -o name`, or use `oc cp`.
+- **argocd --core** (devops 9): needs the kube context namespace set to the Argo
+  CD namespace. `oc argo rollouts get --watch` never exits (kills `run-all`).
+  `abort` then `undo` is one operation too many. Delivery base is a Deployment,
+  not a Rollout, so `deploy/clavis-java` vs a Rollout must be reconciled.
+- **roxctl against CRC** (devops 10): `roxctl image check` needs
+  `--insecure-skip-tls-verify` for CRC's self-signed Central and a token via
+  `ROX_API_TOKEN`. Confirm whether `roxctl policy export` exists and prefer a
+  scripted policies-API check over a console step.
+- **Transfer gate stub + bundle** (devops 3, secops T3): `verify-bundle.sh`
+  requires `<bundle-dir> <public-key.pem>` (two args) and is a stub using
+  `sha256sum` (not on stock macOS). No step creates `bundle/`. Add a bundle-build
+  step (download wheels, checksum, openssl sign) and a tamper-then-reject demo.
+- **Offline vuln DB integrity** (secops T4): the scanner DB zip crosses the gap
+  with no checksum/signature; `scanner upload-db` has no endpoint/auth. Record a
+  SHA-256 on the low side and verify before upload; auth via `ROX_API_TOKEN`,
+  never `-p` in argv.
+- **Chains configuration** (devops 1): no step configures Tekton Chains
+  (`transparency.enabled=false`, OCI storage, signer). Add the config step or
+  name where clavis-gitops does it.
+- **Egress for air-gap claim** (secops T3): nothing blocks egress, so
+  "public index unreachable" is unproven. Apply a deny-egress NetworkPolicy and
+  show it blocking `curl pypi.org`, or reword to "installs only from the mirror".
+- **idempotent namespaces** (devops 12): `oc new-project` fails AlreadyExists on
+  re-run; use `oc get project X || oc new-project X`.
+
+## Verify on first run
+- `tkn ... --showlog` exit-code propagation; add `--exit-with-pipelinerun-error`.
+- Pinned-SHA enforcement for `CLAVIS_*_SHA` (regex guard), and pinning the
+  sibling-repo checkouts before verify/apply (both lanes clone default branch).
+- Finalize demo timings (pages vs PRESENTER-GUIDE 19-min budget) once measured.
+- Record MTTR from the real fix-commit-to-clean-scan interval.
+
+## Secret handling to teach on first run (secops N1-N4)
+- Show `read -rs ROX_API_TOKEN` / `bw-get-secret` pattern, `unset` afterward,
+  `HISTCONTROL=ignorespace`.
+- Replace `curl -sk` (demo-06) with `curl --cacert ... --tlsv1.3` or
+  `openssl s_client -tls1_3 -brief`.

@@ -2,6 +2,7 @@
 title: "Demo 06: Observe and close the loop"
 demo_number: "06"
 status: "CRC-provable"
+fips_partial: true
 runtime: "Grafana / OpenTelemetry / Renovate / StackRox"
 time: "~30 min"
 demo_script: "demo-06-observe-close.sh"
@@ -46,4 +47,4 @@ Steps 1 to 7 are CRC-provable. Steps 8 and 9 need a FIPS-enabled cluster: the mo
 - [Chapter 11: FIPS, provable and deferred]({{ '/docs/11-fips-provable-and-deferred/' | relative_url }})
 - [Chapter 16: Observability]({{ '/docs/16-observability/' | relative_url }})
 - [Chapter 17: The walkthrough]({{ '/docs/17-the-walkthrough/' | relative_url }})
-- [Demo script](https://github.com/{{ site.github_username }}/clavis/tree/main/demo)
+- [Demo script](https://github.com/{{ site.github_username }}/{{ site.github_repo }}/tree/main/demo)

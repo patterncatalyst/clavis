@@ -19,6 +19,9 @@ DEMO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 . "$DEMO_DIR/lib.sh"
 parse_args "$@"
 
+# Tekton Chains reads its signing key from the Chains namespace, not the workload namespace.
+CHAINS_NS="${CLAVIS_CHAINS_NS:-openshift-pipelines}"
+
 banner "DEMO 01: Bootstrap OpenShift Local"
 status_note
 crc_provable "cluster, operators, Secrets, offline scanner data"
@@ -41,11 +44,12 @@ else
     eval "$(crc oc-env)"
 fi
 require_crc
-PROVES "the single node can host the whole stack"
+PROVES "intent: one node sized for the whole stack. Whether it holds the full load is measured during the CRC 5 bring-up; not yet exercised"
 pause "Press Enter to install the operators"
 
 step 2 "Install the pinned operators, one at a time"
-info "Each Subscription uses Manual approval and a startingCSV. Only the named InstallPlan is approved, then the script waits for Succeeded."
+info "Intended approach: pin each operator with a startingCSV and Manual approval, then approve only the named InstallPlan."
+info "The approve-and-assert-Succeeded step is completed during the CRC 5 bring-up and is not yet exercised here."
 info "Operators: OpenShift Pipelines (Tekton, Chains), Shipwright Builds, Red Hat Advanced Cluster Security (StackRox), OpenShift GitOps (Argo CD), Argo Rollouts."
 info "Pinned versions are listed in DEMO-PREREQUISITES.md."
 run oc apply -k "$CLAVIS_HOME/clavis-gitops/operators"
@@ -64,14 +68,16 @@ PROVES "the simulated air-gap services run on one node"
 
 step 4 "Provision the Secrets"
 info "Secret values come from your own shell. They are never written to the repo or pasted into a chat."
-show "cosign generate-key-pair k8s://$CLAVIS_NS/signing-secrets    # you run this; the key stays in the cluster"
+info "Key custody: the signing key lives in the Chains namespace ($CHAINS_NS). Deny get/list on secrets there to build ServiceAccounts, rotate and revoke per policy, and never export COSIGN_PASSWORD into shell history."
+show "cosign generate-key-pair k8s://$CHAINS_NS/signing-secrets    # you run this; the key stays in the cluster"
 show "oc create secret generic stackrox-roxctl-token -n $CLAVIS_NS --from-file=token=<(printf %s \"\$ROX_API_TOKEN\")"
 if [ "$EXPLAIN" != "1" ]; then
     info "Run the two commands above yourself, then continue."
     pause "Press Enter once both Secrets exist"
-    run oc get secret signing-secrets stackrox-roxctl-token -n "$CLAVIS_NS"
+    run oc get secret signing-secrets -n "$CHAINS_NS"
+    run oc get secret stackrox-roxctl-token -n "$CLAVIS_NS"
 fi
-PROVES "the key pair and the roxctl token exist as Secrets, not as files"
+PROVES "the key pair (Chains namespace) and the roxctl token exist as Secrets, not as files"
 
 step 5 "Load the offline StackRox vulnerability database"
 info "The high side has no route to the scanner's update feed. The database is fetched once low-side and imported."
@@ -80,4 +86,4 @@ run roxctl scanner upload-db --scanner-db-file scanner-vuln-updates.zip
 PROVES "the scanner can score images with no outbound network"
 
 echo
-ok "Bootstrap complete. Next: ./demo-02-build-sign-java.sh"
+ok_final "Bootstrap complete. Next: ./demo-02-build-sign-java.sh"

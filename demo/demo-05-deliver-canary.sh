@@ -34,7 +34,7 @@ pause "Press Enter to sync"
 step 2 "Sync"
 run argocd app sync clavis --core
 run argocd app wait clavis --core --health
-PROVES "the running image digest equals the digest in Git"
+PROVES "intent: the running image digest matches the digest in Git. No comparison is made here; compare the digests in the next output by eye"
 run oc get deploy,rollout -n "$CLAVIS_NS" -o wide
 
 step 3 "Roll a new digest through the canary"
@@ -52,4 +52,4 @@ run oc argo rollouts undo clavis-java -n "$CLAVIS_NS"
 PROVES "a bad release returns to the last good digest"
 
 echo
-ok "Delivery shown. Next: ./demo-06-observe-close.sh"
+ok_final "Delivery shown. Next: ./demo-06-observe-close.sh"

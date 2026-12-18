@@ -41,9 +41,11 @@ one.
 
 | Secret | Holds | Used by |
 |---|---|---|
-| `signing-secrets` | cosign key pair | Tekton Chains (key-based signing, no Rekor, no Fulcio) |
+| `signing-secrets` | cosign key pair, provisioned in the Chains namespace (`openshift-pipelines`), not `clavis` | Tekton Chains (key-based signing, no Rekor, no Fulcio) |
 | `stackrox-roxctl-token` (key `token`) | Central API token with image-check permission | the `scan-gate` task |
 | registry credentials (`config.json`) | push and pull access to the internal registry | build and SBOM tasks |
+
+Key custody: deny `get` and `list` on secrets in the Chains namespace to build ServiceAccounts, rotate and revoke the key per policy, and never export `COSIGN_PASSWORD` into shell history.
 
 ## Offline vulnerability data
 

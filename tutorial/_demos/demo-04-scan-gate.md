@@ -43,4 +43,4 @@ All of this step is CRC-provable.
 
 - [Chapter 9: The scan gate]({{ '/docs/09-the-scan-gate/' | relative_url }})
 - [Chapter 14: StackRox policy and admission]({{ '/docs/14-stackrox-policy-and-admission/' | relative_url }})
-- [Demo script](https://github.com/{{ site.github_username }}/clavis/tree/main/demo)
+- [Demo script](https://github.com/{{ site.github_username }}/{{ site.github_repo }}/tree/main/demo)

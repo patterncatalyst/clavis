@@ -27,17 +27,28 @@ EXPLAIN_FLAG=""
 
 while [ $# -gt 0 ]; do
     case "$1" in
-        --from)    FROM="${2:-1}"; shift 2 ;;
-        --only)    ONLY="${2:-}"; shift 2 ;;
+        --from)
+            [ $# -ge 2 ] || { echo "--from needs a value" >&2; exit 1; }
+            FROM="$2"; shift 2 ;;
+        --only)
+            [ $# -ge 2 ] || { echo "--only needs a value" >&2; exit 1; }
+            ONLY="$2"; shift 2 ;;
         --list)    LIST=1; shift ;;
         --explain) EXPLAIN_FLAG="--explain"; export EXPLAIN=1 CLAVIS_EXPLAIN=1; shift ;;
-        -h|--help) grep -E '^#( |$)' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        -h|--help) grep -E '^#( |$)' "$0" | grep -v '─' | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) echo "unknown arg: $1" >&2; exit 1 ;;
     esac
 done
 
-case "$FROM" in ''|*[!0-9]*) echo "--from needs a number" >&2; exit 1 ;; esac
-case "$ONLY" in ''|[0-9]*) ;; *) echo "--only needs a number" >&2; exit 1 ;; esac
+# Accept only an integer from 1 to 6.
+valid_step() {
+    case "$1" in ''|*[!0-9]*) return 1 ;; esac
+    [ "$1" -ge 1 ] && [ "$1" -le 6 ]
+}
+valid_step "$FROM" || { echo "--from needs an integer from 1 to 6 (got '$FROM')" >&2; exit 1; }
+if [ -n "$ONLY" ]; then
+    valid_step "$ONLY" || { echo "--only needs an integer from 1 to 6 (got '$ONLY')" >&2; exit 1; }
+fi
 
 # Registry: "num|script|title|proof"
 DEMOS=(
@@ -50,7 +61,7 @@ DEMOS=(
 )
 
 if [ "$LIST" = "1" ]; then
-    echo -e "${BOLD}Steps:${RESET}"
+    printf '%b\n' "${BOLD}Steps:${RESET}"
     for d in "${DEMOS[@]}"; do
         IFS='|' read -r n _ title proof <<< "$d"
         printf "  %-3s %-45s %s\n" "$n" "$title" "$proof"
@@ -83,4 +94,8 @@ for d in "${DEMOS[@]}"; do
     pause "Step $n done. Press Enter for the next step"
 done
 
-banner "Walkthrough finished"
+if [ -n "$EXPLAIN_FLAG" ]; then
+    banner "[EXPLAIN] Walkthrough narrated (nothing was run)"
+else
+    banner "Walkthrough finished"
+fi

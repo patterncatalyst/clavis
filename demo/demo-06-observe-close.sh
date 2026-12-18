@@ -40,18 +40,40 @@ step 2 "Introduce a CVE and watch the gate block it"
 info "Pin a dependency to a version with a fixable CVE and push it."
 show "git -C clavis-java commit -am 'test: pin vulnerable dependency'"
 run tkn pipeline start clavis-java-build -n "$CLAVIS_NS" \
-    --param git-revision="${CLAVIS_JAVA_BAD_SHA:-<commit-sha>}" --showlog
+    --param git-revision="${CLAVIS_JAVA_BAD_SHA:-<commit-sha>}" \
+    --exit-with-pipelinerun-error --showlog \
+    || ok "pipeline failed at the gate, as intended"
+if [ "$EXPLAIN" != "1" ]; then
+    BAD_DIGEST="$(tkn pipelinerun describe --last -n "$CLAVIS_NS" -o jsonpath='{.status.results[?(@.name=="IMAGE_DIGEST")].value}')"
+    if [ -n "$BAD_DIGEST" ]; then
+        fail "The vulnerable run emitted IMAGE_DIGEST=$BAD_DIGEST. The gate did not stop it."
+        exit 1
+    fi
+    ok "No IMAGE_DIGEST result exists for the vulnerable run"
+fi
 PROVES "the pipeline stops; nothing is signed or deployed"
 
 step 3 "Remediate, rebuild, re-scan clean"
 info "Revert the pin to the fixed version, rebuild, and run the gate again."
 STARTED="$(date +%s)"
 run tkn pipeline start clavis-java-build -n "$CLAVIS_NS" \
-    --param git-revision="${CLAVIS_JAVA_FIXED_SHA:-<commit-sha>}" --showlog
-run roxctl image check --image "${CLAVIS_SIGNED_IMAGE:-<repo@digest>}" \
+    --param git-revision="${CLAVIS_JAVA_FIXED_SHA:-<commit-sha>}" \
+    --exit-with-pipelinerun-error --showlog
+FIXED_DIGEST="<IMAGE_URL>@<IMAGE_DIGEST of the fixed run>"
+if [ "$EXPLAIN" != "1" ]; then
+    FIXED_URL="$(tkn pipelinerun describe --last -n "$CLAVIS_NS" -o jsonpath='{.status.results[?(@.name=="IMAGE_URL")].value}')"
+    FIXED_SHA="$(tkn pipelinerun describe --last -n "$CLAVIS_NS" -o jsonpath='{.status.results[?(@.name=="IMAGE_DIGEST")].value}')"
+    if [ -z "$FIXED_URL" ] || [ -z "$FIXED_SHA" ]; then
+        fail "The fixed rebuild produced no IMAGE_URL / IMAGE_DIGEST."
+        exit 1
+    fi
+    FIXED_DIGEST="$FIXED_URL@$FIXED_SHA"
+fi
+run roxctl image check --image "$FIXED_DIGEST" \
     --endpoint "${CLAVIS_CENTRAL:-central-stackrox.apps-crc.testing:443}"
 if [ "$EXPLAIN" != "1" ]; then
-    ok "Loop closed in $(( $(date +%s) - STARTED )) seconds from fix commit to clean scan (MTTR for this demo CVE)"
+    # Reached only if the re-scan exited 0 (set -e).
+    ok "Loop closed in $(( $(date +%s) - STARTED )) seconds from pipeline start to clean scan (MTTR for this demo CVE)"
 fi
 PROVES "a fixed commit flows through build, gate, sign and re-scan with no manual step"
 
@@ -73,4 +95,4 @@ show "oc exec deploy/clavis-java -n $CLAVIS_NS -- curl -sk --tlsv1.3 https://loc
 PROVES "(on a FIPS cluster) the service completes a TLS 1.3 handshake with FIPS-approved groups"
 
 echo
-ok "Walkthrough complete. The FIPS-cluster checks remain deferred."
+ok_final "Walkthrough complete. The FIPS-cluster checks remain deferred."

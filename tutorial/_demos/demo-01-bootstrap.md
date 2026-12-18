@@ -24,14 +24,14 @@ Every later step needs the same base: a running cluster, pinned operators, a reg
 2. `oc apply -f operators/` with a pinned `startingCSV` per Subscription. Installs OpenShift Pipelines (with Shipwright), Red Hat Advanced Cluster Security (StackRox), and OpenShift GitOps with Argo Rollouts.
 3. `oc new-project` for the build, delivery, and scanning namespaces.
 4. `oc apply -k` for the internal registry, the package mirror, and the object store.
-5. `oc create secret generic signing-secrets` from a locally generated key pair. Chains signs with this key.
+5. A cosign key pair generated into the Chains namespace (`openshift-pipelines`) as `signing-secrets`. Chains signs with this key.
 6. `oc create secret generic stackrox-roxctl-token` with the Central API token. The scan gate reads it.
 7. `roxctl scanner upload-db` to load the offline vulnerability database.
 
 ## What to watch
 
 - Each operator's ClusterServiceVersion reaches `Succeeded` at the pinned version.
-- `oc get secret stackrox-roxctl-token signing-secrets` lists both Secrets, and neither value appears in script output.
+- `oc get secret signing-secrets -n openshift-pipelines` and `oc get secret stackrox-roxctl-token -n clavis` list both Secrets, and neither value appears in script output.
 - Central reports a vulnerability database with a recent timestamp and no outbound fetch.
 
 ## CRC-provable vs needs a FIPS cluster
@@ -41,4 +41,4 @@ All of this step is CRC-provable.
 ## Reference
 
 - [Chapter 12: CRC bootstrap and operators]({{ '/docs/12-crc-bootstrap-and-operators/' | relative_url }})
-- [Demo script](https://github.com/{{ site.github_username }}/clavis/tree/main/demo)
+- [Demo script](https://github.com/{{ site.github_username }}/{{ site.github_repo }}/tree/main/demo)

@@ -38,6 +38,7 @@ run tkn pipeline start clavis-java-build -n "$CLAVIS_NS" \
     --param central-endpoint="${CLAVIS_CENTRAL:-central-stackrox.apps-crc.testing:443}" \
     --workspace name=sbom,volumeClaimTemplateFile=sbom-pvc.yaml \
     --workspace name=dockerconfig,secret=clavis-registry-auth \
+    --exit-with-pipelinerun-error \
     --showlog
 pause "Press Enter to walk through the task results"
 
@@ -56,7 +57,7 @@ else
     DIGEST="$(tkn pipelinerun describe --last -n "$CLAVIS_NS" -o jsonpath='{.status.results[?(@.name=="IMAGE_DIGEST")].value}')"
     URL="$(tkn pipelinerun describe --last -n "$CLAVIS_NS" -o jsonpath='{.status.results[?(@.name=="IMAGE_URL")].value}')"
 fi
-run cosign verify --key k8s://"$CLAVIS_NS"/signing-secrets --insecure-ignore-tlog "${URL:-<IMAGE_URL>}@${DIGEST:-<IMAGE_DIGEST>}"
+run cosign verify --key k8s://"${CLAVIS_CHAINS_NS:-openshift-pipelines}"/signing-secrets --insecure-ignore-tlog "${URL:-<IMAGE_URL>}@${DIGEST:-<IMAGE_DIGEST>}"
 PROVES "key-based signature verifies with no Rekor and no Fulcio"
 
 step 5 "Find the SBOM attached to the same digest"
@@ -64,4 +65,4 @@ run oras discover "${URL:-<IMAGE_URL>}@${DIGEST:-<IMAGE_DIGEST>}"
 PROVES "the SBOM is a referrer of the exact gated digest, not of a tag"
 
 echo
-ok "Java lane done. Next: ./demo-03-airgap-python.sh"
+ok_final "Java lane done. Next: ./demo-03-airgap-python.sh"

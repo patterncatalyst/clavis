@@ -43,4 +43,4 @@ CRC-provable. The transfer is simulated on one node, so the physical media step 
 
 - [Chapter 6: FastAPI service and air-gap crypto]({{ '/docs/06-fastapi-service-and-airgap-crypto/' | relative_url }})
 - [Chapter 7: Building with no network]({{ '/docs/07-building-with-no-network/' | relative_url }})
-- [Demo script](https://github.com/{{ site.github_username }}/clavis/tree/main/demo)
+- [Demo script](https://github.com/{{ site.github_username }}/{{ site.github_repo }}/tree/main/demo)
