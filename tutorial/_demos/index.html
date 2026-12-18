@@ -1,0 +1,43 @@
+---
+layout: default
+title: Walkthrough demo
+permalink: /demos/
+---
+{%- assign steps = site.demos | where_exp: "d", "d.demo_number != nil" | sort: "demo_number" -%}
+<section class="container demo-index">
+  <nav class="breadcrumb" aria-label="Breadcrumb">
+    <a href="{{ '/' | relative_url }}">Home</a>
+    <span class="breadcrumb__sep">/</span>
+    <span class="breadcrumb__current">Demos</span>
+  </nav>
+
+  <h1>Walkthrough demo</h1>
+  <p>Six steps take one vulnerable image from a running cluster to a fixed, signed, scanned and observed release. Each step has a control script you can read before you run it.</p>
+
+  <div class="callout">
+    <p class="callout__title">Not yet run, needs a live cluster</p>
+    <p>The walkthrough runs on OpenShift Local (CRC 5), which is not yet stood up. The steps and control scripts are written and reviewed; the captured live run lands once the cluster is up. Nothing below has been run end to end yet.</p>
+  </div>
+
+  <table class="demo-index-table">
+    <thead>
+      <tr><th>Step</th><th>What it shows</th><th>Status</th></tr>
+    </thead>
+    <tbody>
+      {%- for d in steps %}
+      <tr>
+        <td class="demo-index-table__num">{{ d.demo_number }}</td>
+        <td><a href="{{ d.url | relative_url }}">{{ d.title }}</a></td>
+        <td>
+          {%- if d.status == 'needs-FIPS-cluster' -%}
+            <span class="chip chip--accent">Needs FIPS cluster</span>
+          {%- else -%}
+            <span class="chip">CRC-provable</span>
+            {%- if d.fips_partial %} <span class="chip chip--accent">part needs a FIPS cluster</span>{% endif -%}
+          {%- endif -%}
+        </td>
+      </tr>
+      {%- endfor %}
+    </tbody>
+  </table>
+</section>

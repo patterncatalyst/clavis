@@ -49,6 +49,9 @@ collections:
   parts:
     output: true
     permalink: /parts/:name/
+  demos:
+    output: true
+    permalink: /demos/:name/
 
 # Default front-matter — saves typing `layout: tutorial` on every doc.
 defaults:
@@ -75,6 +78,12 @@ defaults:
     values:
       layout: part_index
       sectionid: docs
+  - scope:
+      path: ""
+      type: demos
+    values:
+      layout: demo
+      sectionid: demos
 
 # Files that Jekyll should not process or include in the built site.
 exclude:

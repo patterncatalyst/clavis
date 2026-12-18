@@ -13,6 +13,8 @@
          {% if page.url contains '/examples/' %}aria-current="page"{% endif %}>Examples</a>
       <a href="{{ '/diagrams/' | relative_url }}"
          {% if page.url contains '/diagrams/' %}aria-current="page"{% endif %}>Diagrams</a>
+      <a href="{{ '/demos/' | relative_url }}"
+         {% if page.url contains '/demos/' %}aria-current="page"{% endif %}>Demos</a>
       <a href="{{ '/bibliography/' | relative_url }}"
          {% if page.url contains '/bibliography/' %}aria-current="page"{% endif %}>Bibliography</a>
       <a href="https://github.com/{{ site.github_username }}/{{ site.github_repo }}"
