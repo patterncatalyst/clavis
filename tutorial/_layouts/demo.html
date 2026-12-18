@@ -1,0 +1,60 @@
+---
+layout: default
+---
+{%- assign repo_base = 'https://github.com/' | append: site.github_username | append: '/' | append: site.github_repo -%}
+<article class="tutorial demo-page">
+  <div class="tutorial__inner">
+
+    <nav class="breadcrumb" aria-label="Breadcrumb">
+      <a href="{{ '/' | relative_url }}">Home</a>
+      <span class="breadcrumb__sep">/</span>
+      <a href="{{ '/demos/' | relative_url }}">Demos</a>
+      <span class="breadcrumb__sep">/</span>
+      <span class="breadcrumb__current">{{ page.title }}</span>
+    </nav>
+
+    <header class="demo-header">
+      <div class="demo-badge">{{ page.demo_number }}</div>
+      <div>
+        <h1>{{ page.title }}</h1>
+        <div class="demo-tags">
+          {% if page.runtime %}<span class="chip">{{ page.runtime }}</span>{% endif %}
+          {% if page.time %}<span class="chip">{{ page.time }}</span>{% endif %}
+          {% if page.status == 'needs-FIPS-cluster' %}
+            <span class="chip chip--accent">Needs FIPS cluster</span>
+          {% else %}
+            <span class="chip">CRC-provable</span>
+          {% endif %}
+          <span class="chip chip--accent">Needs CRC 5, not yet run</span>
+        </div>
+      </div>
+    </header>
+
+    {% if page.run_command %}
+    <div class="run-box">
+      <div class="run-box__head">
+        <span class="callout__title">Run this demo</span>
+        {% if page.demo_script %}
+        <a class="btn btn--secondary" rel="noopener"
+           href="{{ repo_base }}/blob/main/demo/{{ page.demo_script }}">View script on GitHub ↗</a>
+        {% endif %}
+      </div>
+      <pre><code>cd demo
+{{ page.run_command }}</code></pre>
+    </div>
+    {% endif %}
+
+    {{ content }}
+
+    <nav class="demo-nav" aria-label="Demo navigation">
+      {% if page.prev_url %}
+        <a class="btn btn--secondary" href="{{ page.prev_url | relative_url }}">← {{ page.prev_title }}</a>
+      {% else %}<span></span>{% endif %}
+      <a class="btn btn--secondary" href="{{ '/demos/' | relative_url }}">All demos</a>
+      {% if page.next_url %}
+        <a class="btn btn--secondary" href="{{ page.next_url | relative_url }}">{{ page.next_title }} →</a>
+      {% else %}<span></span>{% endif %}
+    </nav>
+
+  </div>
+</article>
