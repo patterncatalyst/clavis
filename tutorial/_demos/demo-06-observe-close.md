@@ -39,7 +39,7 @@ The last step shows both services reporting to Grafana, then follows one CVE fro
 
 ## CRC-provable vs needs a FIPS cluster
 
-Steps 1 to 7 are CRC-provable. Steps 8 and 9 need a FIPS-enabled cluster: the module check and the TLS 1.3 handshake under FIPS. The split is explained in [the FIPS chapter]({{ '/docs/11-fips-provable-and-deferred/' | relative_url }}).
+Steps 1 to 7 are CRC-provable. Steps 8 and 9 need a FIPS-enabled cluster: the module check and the TLS 1.3 handshake under FIPS. CRC cannot be installed with `fips: true`, so those two confirmations wait for a real FIPS cluster. The split is explained in [the FIPS chapter]({{ '/docs/11-fips-provable-and-deferred/' | relative_url }}).
 
 ## Reference
 

@@ -24,9 +24,9 @@ Delivery reads manifests pinned by digest from clavis-gitops, so what runs is ex
 
 1. `oc apply -f argocd/application.yaml`. Registers the clavis-gitops Application.
 2. `argocd app sync clavis --prune` and `argocd app wait clavis --health`. Reconciles the digest-pinned manifests.
-3. `oc argo rollouts get rollout clavis --watch`. Shows the canary stepping through its weights.
-4. `oc argo rollouts promote clavis`. Advances past the pause to full traffic.
-5. A second release, then `oc argo rollouts abort clavis` and `oc argo rollouts undo clavis`. Rolls back to the previous revision.
+3. `oc argo rollouts get rollout clavis-java --watch`. Shows the canary stepping through its weights.
+4. `oc argo rollouts promote clavis-java`. Advances past the pause to full traffic.
+5. A second release, then `oc argo rollouts abort clavis-java` and `oc argo rollouts undo clavis-java`. Rolls back to the previous revision.
 
 ## What to watch
 

@@ -29,7 +29,7 @@ require_crc
 step 1 "Confirm Central has an enforced build-stage policy"
 info "roxctl image check exits 0 when no enforced build-stage policy exists, so an empty Central passes everything."
 info "Check this first; it is the failure mode that looks like success."
-run roxctl --endpoint "${CLAVIS_CENTRAL:-central-stackrox.apps-crc.testing:443}" policy export --help
+info "Confirm in the ACS Central console under Platform Configuration, Policy Management that a build-stage policy is set to inform and enforce, or query the policies API. roxctl has no policy-export subcommand, so this check is out of band."
 PROVES "the gate is armed before it is trusted"
 
 step 2 "Scan an image with a fixable CVE"

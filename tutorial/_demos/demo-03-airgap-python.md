@@ -22,12 +22,12 @@ The high-side lane builds clavis-python with no network and only hashed inputs, 
 
 ## What the script does
 
-1. `uv lock` on the connected side, then `uv export --format requirements-txt --generate-hashes`. Produces a fully hashed lockfile and the wheel set.
+1. `uv lock` on the connected side, then `uv export --format requirements-txt`. Produces a fully hashed lockfile and the wheel set. `uv export` writes hashes by default.
 2. The transfer gate script verifies checksums of the bundle and refuses anything that does not match. A directory copy stands in for the physical media.
 3. `oc apply -k tekton/` in clavis-python with the build pointed at the internal mirror.
 4. `tkn pipeline start clavis-python --showlog`. The build installs with `--no-index --require-hashes`.
 5. `scan-gate` against the offline vulnerability database, then `emit-image`, then Chains signs.
-6. `cosign verify --key cosign.pub <image>@<digest>`. Checks the signature.
+6. `cosign verify --key cosign.pub --insecure-ignore-tlog <image>@<digest>`. Checks the signature. `--insecure-ignore-tlog` keeps cosign from reaching for Rekor in the air gap.
 
 ## What to watch
 

@@ -23,12 +23,12 @@ The connected lane builds clavis-java from UBI, gates it, and signs only the ima
 ## What the script does
 
 1. `oc apply -k tekton/` in clavis-java. Loads the Build and the Pipeline.
-2. `tkn pipeline start clavis-java --showlog`. Runs the pipeline.
+2. `tkn pipeline start clavis-java-build --showlog`. Runs the pipeline.
 3. `create-buildrun` and `await-buildrun`. Shipwright runs buildah and the wait task emits `BUILT_REPO` and `BUILT_SHA`.
 4. `syft-sbom` then `scan-gate`. Syft writes the SBOM, then `roxctl image check` decides.
 5. `emit-image`. Emits `IMAGE_URL` and `IMAGE_DIGEST` only after the gate passed.
-6. `cosign verify --key cosign.pub <image>@<digest>`. Checks the Chains signature.
-7. `cosign verify-attestation --key cosign.pub --type slsaprovenance <image>@<digest>`. Checks the attestation record. Chains is configured with `transparency.enabled=false`, so there is no Rekor or Fulcio lookup.
+6. `cosign verify --key cosign.pub --insecure-ignore-tlog <image>@<digest>`. Checks the Chains signature.
+7. `cosign verify-attestation --key cosign.pub --insecure-ignore-tlog --type slsaprovenance <image>@<digest>`. Checks the attestation record. Chains is configured with `transparency.enabled=false`, so `--insecure-ignore-tlog` keeps cosign from reaching for Rekor, and there is no Fulcio lookup.
 
 ## What to watch
 
