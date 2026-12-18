@@ -26,3 +26,7 @@ __pycache__/
 .vscode/
 .DS_Store
 tutorial/Gemfile.lock
+
+# Deck QA + build artifacts
+presentation/qa/
+presentation/_x/
