@@ -84,7 +84,19 @@ static final class TeeSocket extends Socket {
 
 The handshake setup is strict. `SSLContext.getInstance("TLSv1.3")` and `params.setProtocols(new String[] {"TLSv1.3"})` refuse anything older. `setEndpointIdentificationAlgorithm("HTTPS")` turns on hostname verification, so the self-signed loopback certificate has to carry a matching SAN. Without that line the probe would accept any certificate for any name.
 
-`serverHelloGroup` then parses RFC 8446 section 4.2.8 by hand. It walks TLS records (type, version, length), selects handshake records whose first byte is `2` (`server_hello`), skips the fixed header, 32-byte random, session ID, cipher suite and compression byte, and scans the extension list for type `0x0033` (`key_share`). The two bytes after the extension header are the selected group ID. Two details matter:
+`serverHelloGroup` then parses RFC 8446 section 4.2.8 by hand. It walks TLS records (type, version, length), selects handshake records (type 22) whose first byte is `2` (`server_hello`), skips the fixed header, 32-byte random, session ID, cipher suite and compression byte, and scans the extension list for type `0x0033` (`key_share`). The two bytes after the extension header are the selected group ID. The core of it:
+
+```java
+int q = rec + 4 + 2 + 32; // header, legacy_version, random
+q += 1 + (b[q] & 0xff) + 2 + 1; // session id, cipher suite, compression
+...
+if (et == 0x0033 && el >= 2 && q + 6 <= b.length && el != 2) { // key_share; len 2 = HRR
+    result = u16(b, q + 4);
+}
+q += 4 + el;
+```
+
+The parser can only read the ServerHello because TLS 1.3 sends it in the clear. Everything after it is encrypted and arrives in application-data records (type 23), which the type check skips. The loop conditions check offsets against the buffer length, since the bytes come from a remote peer, and a parse that finds nothing returns `-1`, which `groupName` reports as `unknown` instead of guessing. Two more details matter:
 
 - A `key_share` of length 2 is a HelloRetryRequest, which carries only a group ID and no key; the check `el != 2` skips it so the result is the group of the real ServerHello.
 - Group IDs map to names through the `GROUPS` table, including the post-quantum hybrids (`0x11ec` is `X25519MLKEM768`). Unknown IDs print as hex rather than being hidden behind a default.
@@ -108,9 +120,17 @@ Each choice has a reason. `-storepass:env` keeps the password out of the process
 
 The `Containerfile` has two stages, and both base images are referenced by digest, not by tag. A tag moves; a digest names exactly one image. The tag-to-digest table is in the repository's `docs/SURVEY.md`.
 
-**Stage 1, build.** `FROM registry.access.redhat.com/ubi10/openjdk-25@sha256:...` brings a JDK and Maven. The `USER 0` then `chown 185:0 /build` then `USER 185` sequence creates the work directory as root, hands it to the image's unprivileged user, and drops back, so the build itself never runs as root. `COPY pom.xml` comes before `COPY src` so the dependency resolution layer is reused when only source changes. `mvn -B -ntp package -DskipTests` builds the Quarkus fast-jar layout; tests run in `mvn verify` outside the image build.
+**Stage 1, build.** `FROM registry.access.redhat.com/ubi10/openjdk-25@sha256:...` brings a JDK and Maven. The `USER 0` then `chown 185:0 /build` then `USER 185` sequence creates the work directory as root, hands it to the image's unprivileged user, and drops back, so the build itself never runs as root. `COPY pom.xml` comes before `COPY src`, but there is no separate dependency-resolution step between them, so Maven's downloads happen inside the single `mvn` layer and are not cached when source changes. Adding a `mvn dependency:go-offline` line after the `pom.xml` copy would give the cache that ordering suggests. `mvn -B -ntp package -DskipTests -Dmaven.javadoc.skip=true` builds the Quarkus fast-jar layout; tests run in `mvn verify` outside the image build.
 
-**Stage 2, runtime.** `ubi10/openjdk-25-runtime` has a JRE and no compiler. Four `COPY --from=build` lines bring `lib/`, the launcher jars, `app/`, and `quarkus/` from `target/quarkus-app/` into `/deployments/`, each with `--chown=185`. This is the fast-jar layout: dependency jars sit in `lib/` as a separate layer, so a source-only change rewrites only the small `app/` layer. The entrypoint script is copied with `--chmod=0555`, read and execute only, so the running user cannot rewrite it. The stage runs as `USER 185` and exposes 8080 and 8443.
+**Stage 2, runtime.** `ubi10/openjdk-25-runtime` has a JRE and no compiler. Four `COPY --from=build` lines bring `lib/`, the launcher jars, `app/`, and `quarkus/` from `target/quarkus-app/` into `/deployments/`, each with `--chown=185`. This is the fast-jar layout: dependency jars sit in `lib/` as a separate layer, so a source-only change rewrites only the small `app/` layer. The entrypoint script is copied with `--chmod=0555`, read and execute only, so the running user cannot rewrite it. The stage runs as `USER 185` and exposes 8080 and 8443. Three `ENV` lines and the entrypoint finish it:
+
+```dockerfile
+ENV JAVA_OPTS_APPEND="-Dquarkus.http.host=0.0.0.0 -Djava.util.logging.manager=org.jboss.logmanager.LogManager"
+ENV JAVA_APP_JAR="/deployments/quarkus-run.jar"
+ENTRYPOINT ["/deployments/entrypoint.sh"]
+```
+
+`JAVA_APP_JAR` tells the UBI launcher which jar to run. `JAVA_OPTS_APPEND` binds the listener to all interfaces so the container port is reachable and selects the JBoss log manager that Quarkus expects. Because the entrypoint is `entrypoint.sh`, not the launcher, the keystore minting runs before the JVM starts.
 
 Nothing the build needed, Maven, the local repository, the compiler, `pom.xml`, survives into the final image. That is the attack-surface argument in Figure 4.1: a scanner sees fewer packages, and an attacker who lands in the container has fewer tools.
 

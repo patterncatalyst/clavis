@@ -31,7 +31,7 @@ Three rules, each with its reason.
 
 1. **Track the latest upstream release.** Older pins accumulate known CVEs, and a remediation project that starts on stale versions is chasing its own tail. When a newer version of a tool or base exists, move up to it. Do not relax a pin to dodge an incompatibility without understanding it first.
 2. **Pin exactly, never by range.** A range such as `>=1.2` lets two builds on different days resolve different code. An exact version makes a rebuild reproduce the earlier result, and makes a change to the pin a visible diff.
-3. **Reference images by digest.** A tag is a pointer the registry owner can move. A digest is the SHA-256 of the image manifest, so it names exact content. Every image in a manifest carries `@sha256:...`. The tag is kept beside it only as a human-readable hint.
+3. **Reference images by digest.** A tag is a pointer the registry owner can move. A digest is the SHA-256 of the image manifest, so it names exact content. Every image reference carries `@sha256:...`. Where a tag appears beside the digest, it is only a human-readable hint, and the registry resolves the digest. The Containerfiles go further and omit the tag, so the survey is where the human-readable name lives.
 
 The cost of the third rule is that digests are unreadable and need tooling to update. clavis accepts that cost and relies on a dependency bot to propose digest bumps as reviewable pull requests.
 
@@ -75,6 +75,12 @@ The four base images, identical in both SURVEY files:
 | OpenJDK runtime | `registry.access.redhat.com/ubi10/openjdk-25-runtime:1.24` | `sha256:bfc7f1a2b1d8f48e32f4cf1f9665e9eab63f1953c8776c3a70fe7112b011597f` |
 
 Read the table against the multi-stage pattern. Each lane has a fuller image to build in and a smaller one to run in. Java builds on `openjdk-25` and runs on `openjdk-25-runtime`. Python builds against `ubi` and runs on `python-314-minimal`. The runtime images carry no compilers or build tools, which keeps the deployed surface small. [The Quarkus service and UBI image]({% raw %}{{ '/docs/04-quarkus-service-and-ubi-image/' | relative_url }}{% endraw %}) walks the Java Containerfile, and [the FastAPI service]({% raw %}{{ '/docs/06-fastapi-service-and-airgap-crypto/' | relative_url }}{% endraw %}) walks the Python one.
+
+### Tool images in the pipelines
+
+The four base images are not the only digests. The Tekton tasks pull tool images, and each is pinned by digest too: Syft (v1.58.0) for the SBOM, ORAS (v1.5.0) to attach it, `roxctl` 5.0.2 for the scan gate, an `origin-cli` image for the BuildRun steps, and `ubi-minimal` 10.3 for the emit step. The Shipwright build strategies pin their builder image the same way. The reason is the same as for base images: a pipeline step that pulled a moving tag would change what scans and signs the image without any commit saying so.
+
+This resolves an apparent conflict in the table above. The workstation `roxctl` is deferred, but the scan-gate task already runs a pinned `roxctl` 5.0.2 image, matching the StackRox pin. The deferred item is the local CLI, which has to be matched against a running Central before it is installed.
 
 ### One resolved question
 

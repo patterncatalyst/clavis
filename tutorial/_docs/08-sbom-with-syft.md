@@ -109,6 +109,24 @@ Syft reads package databases and language manifests inside the image layers. For
 
 Why two steps instead of one container that does both? Syft and oras are separate upstream tools with their own images, each pinned by digest. Keeping them as steps means a version bump to one does not touch the other, and a failure points at one tool.
 
+## The Python lane's variant
+
+[clavis-python](https://github.com/patterncatalyst/clavis-python) has its own `tekton/task-syft-sbom.yaml`, named `syft-sbom`, with the same position in the pipeline and the same `registry:repo@digest` source. It differs in three ways:
+
+```yaml
+args:
+  - scan
+  - registry:$(params.image-url)@$(params.image-digest)
+  - -o
+  - cyclonedx-json=$(workspaces.sbom.path)/sbom.cdx.json
+```
+
+- The format is CycloneDX JSON, not SPDX. The task description gives the reason: the Python `dist-info` metadata Syft reads is what the scanner matches against later.
+- There is no `attach` step and no `oras`. The document lands in the `sbom` workspace as `sbom.cdx.json`, and nothing in the task pushes it to the registry.
+- The Syft image is pinned by digest inline, and `SYFT_CHECK_FOR_APP_UPDATE` is set to `"false"` so the tool makes no outbound version check on a network that has no outbound access.
+
+So in the Java lane the SBOM is stored as a registry referrer, and in the Python lane it is a workspace file only. Neither task emits the SBOM as a Tekton result or signs it. Signing is a later pipeline stage, and the chapter on signing design covers what it covers.
+
 ## Fragile bits
 
 - The image must already be pushed and readable. The task runs after `await-buildrun`, so it is.

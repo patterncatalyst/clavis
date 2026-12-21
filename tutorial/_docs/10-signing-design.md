@@ -35,7 +35,17 @@ clavis signs with a cosign key pair, driven by Tekton Chains. Three choices foll
 
 **No Fulcio.** Follows from the first choice. There are no certificates, only a key.
 
-Chains stores signatures and attestations next to the image in the OCI registry, in the same referrer-adjacent way the SBOM was attached in the [SBOM chapter]({{ '/docs/08-sbom-with-syft/' | relative_url }}). The signing configuration itself, including how the key reaches Chains, is applied from the GitOps repository.
+Chains stores signatures and attestations next to the image in the OCI registry, in the same referrer-adjacent way the SBOM was attached in the [SBOM chapter]({{ '/docs/08-sbom-with-syft/' | relative_url }}). The signing configuration is applied from the GitOps repository and is not written yet. The design it must implement has three settings:
+
+```yaml
+# chains-config ConfigMap, openshift-pipelines namespace (shape, not yet applied)
+data:
+  artifacts.oci.storage: "oci"        # signatures and attestations go to the registry
+  artifacts.oci.signer: "x509"        # key-based cosign signer, no Fulcio
+  transparency.enabled: "false"       # no Rekor upload
+```
+
+The private key is a Secret in the same `openshift-pipelines` namespace as the Chains controller, because Chains signs from there and nowhere else. Pipeline namespaces never hold it, so a compromised build pod cannot read it. The public half is the part other components receive: the admission policy that decides what may run uses it to verify signatures. `transparency.enabled=false` matters because Chains would otherwise attempt an upload to a log the gap cannot reach.
 
 ## How Chains finds the image to sign
 

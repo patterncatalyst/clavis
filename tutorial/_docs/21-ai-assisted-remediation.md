@@ -58,6 +58,13 @@ Use exact retrieval for anything that governs a decision: rules, digests, SBOMs.
 Reserve fuzzy retrieval for large unstructured text such as advisory prose and
 past tickets, where a near match is useful and an error is cheap to catch.
 
+Advisory text, ticket bodies, and upstream changelogs are untrusted input.
+Anyone who can write to them can embed instructions aimed at the model. The
+design holds because the model cannot act: a manipulated proposal still has to
+pass the same gates. Keep it that way. Give the model read access to the
+retrieval corpus and write access only to a branch, never to credentials,
+signing keys, or the cluster.
+
 ## Consistency, not determinism
 
 A language model will not give identical output every time, so the goal is
@@ -66,7 +73,8 @@ consistent outcomes, and the design buys that with five controls:
 - **Typed output.** The model returns a schema-constrained record, not prose.
 - **Pinned model and prompt.** Version both like a digest, so a change is
   deliberate and reviewable.
-- **Low temperature,** plus a self-consistency vote for high-stakes decisions.
+- **Low sampling variance** where the model exposes it, plus a self-consistency
+  vote for high-stakes decisions.
 - **Cited fields.** Each field names its source: the CVE identifier, the
   advisory, the policy clause. A field with no backing is rejected.
 - **Deterministic re-check.** The real policy engine re-evaluates the retrieved

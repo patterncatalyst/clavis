@@ -41,7 +41,7 @@ params:
 
 The image is again `repo@digest`, built from the await task's `BUILT_REPO` and `BUILT_SHA` results. Central evaluates that exact image, and the later signature covers the same digest.
 
-The API token comes from a Secret, referenced by name. The Task never sees the token value in its parameters, so it does not appear in the PipelineRun spec or in the task's logged command line. The token needs only the permission to run image checks. `insecure-skip-tls-verify` exists for one case: a local OpenShift cluster whose Central route uses a self-signed certificate. It defaults to `"false"` and should stay that way anywhere else.
+The API token comes from a Secret named `stackrox-roxctl-token` by default (key `token`), referenced by name and injected as `ROX_API_TOKEN`, the variable `roxctl` reads. The Task never sees the token value in its parameters, so it does not appear in the PipelineRun spec or in the task's logged command line. The token needs only the permission to run image checks. `insecure-skip-tls-verify` exists for one case: a local OpenShift cluster whose Central route uses a self-signed certificate. It defaults to `"false"` and should stay that way anywhere else.
 
 `roxctl-image` is pinned to StackRox 5.0.2 by digest, matching the Central version the survey pins. A client that is newer or older than its Central is a common source of confusing failures, so the match is deliberate.
 
@@ -76,7 +76,7 @@ The policy that matters here, fixable CVEs at or above a chosen severity, is con
   <p><code>roxctl image check</code> exits 0 when no enforced build-stage policy exists. If Central is reachable but unconfigured, this task passes every image, including ones with known fixable critical CVEs. Nothing in the pipeline will tell you.</p>
 </div>
 
-The failure mode is quiet. The token is valid, the endpoint answers, the table prints, and the exit code is zero, because from Central's point of view nothing was violated: no policy was asking for enforcement. A fresh Central install, a policy edited from "fail the build" to "inform", or a policy that was disabled during an incident all produce the same green result.
+The failure mode is quiet, and an empty Central is the plainest case of it: a fresh install has no enforced build-stage policy, so it passes every image it is asked about. The token is valid, the endpoint answers, the table prints, and the exit code is zero, because from Central's point of view nothing was violated: no policy was asking for enforcement. A fresh Central install, a policy edited from "fail the build" to "inform", or a policy that was disabled during an incident all produce the same green result.
 
 The consequence is a dependency that is hard to spot. The enforced fixable-CVE policy in Central is a hard prerequisite of the signing chapter that follows, because a signature after a gate that enforced nothing is a signature on an unchecked image. Treat the policy as part of the pipeline's contract even though it is configured elsewhere.
 

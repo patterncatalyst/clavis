@@ -52,6 +52,21 @@ RUN /opt/uv/bin/uv export --frozen --no-dev --no-emit-project --format requireme
 
 `--frozen` means use the lock as written and do not re-resolve, so no network lookup is possible. `--no-dev` leaves out pytest and ruff. `--no-emit-project` leaves out the app itself, which is installed separately from the checked-out source. The output has one block per package, each with `--hash=sha256:...` lines.
 
+In the lock itself, each `[[package]]` entry records the sdist and every wheel with its hash:
+
+```toml
+[[package]]
+name = "annotated-doc"
+version = "0.0.7"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/.../annotated_doc-0.0.7.tar.gz", hash = "sha256:0a30...c2b5", size = 10764, ... }
+wheels = [
+    { url = "https://files.pythonhosted.org/.../annotated_doc-0.0.7-py3-none-any.whl", hash = "sha256:6bc3...9dc6", size = 5286, ... },
+]
+```
+
+Recording the sdist alongside the wheels is what lets `--no-binary cryptography` work: the source archive is in the allow-list too.
+
 ### The three flags
 
 The install step in air-gap mode is:
@@ -89,6 +104,12 @@ replace-with = "internal-mirror"
 
 [source.internal-mirror]
 registry = "sparse+https://crates.mirror.internal.example/index/"
+
+[net]
+offline = false
+
+[registries.internal-mirror]
+index = "sparse+https://crates.mirror.internal.example/index/"
 ```
 
 `replace-with` redirects every crates.io lookup to the internal mirror. The URL is a placeholder to edit. Cargo verifies each crate against the checksums in the sdist's `Cargo.lock`, so the crate mirror is checked too, by a different mechanism than the Python files. `docs/AIR-GAP.md` flags this as a known gap: curating the crate bundle is part of the transfer gate, and local online builds fetch crates from crates.io.

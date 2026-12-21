@@ -2,7 +2,7 @@
 title: "The productized path: RHTAP and Konflux"
 order: 20
 part: In the field and productized paths
-description: "Map the hand-built clavis pipeline onto the supported Red Hat path: Konflux-based pipelines, Enterprise Contract, Trusted Artifact Signer, Trusted Profile Analyzer, RHACS, and OpenShift Builds."
+description: "Map the hand-built clavis pipeline onto the supported Red Hat path: Konflux-based pipelines, Conforma, Trusted Artifact Signer, Trusted Profile Analyzer, RHACS, and OpenShift Builds."
 duration: 25 minutes
 ---
 
@@ -12,12 +12,12 @@ By the end of this chapter you can:
 
 - Map each hand-rolled clavis primitive to its productized counterpart
 - Explain why Trusted Artifact Signer is the self-hosted answer to the keyless-signing problem in an air gap
-- Describe where Enterprise Contract fits relative to the scan gate and admission policy
+- Describe where Conforma fits relative to the scan gate and admission policy
 - Plan a swap one component at a time without rewriting the pipeline's shape
 
 ## Diagram
 
-{% include excalidraw.html file="productized-swap" alt="Hand-rolled to productized mapping: StackRox to RHACS, Shipwright to OpenShift Builds, key-based cosign to Trusted Artifact Signer, with Konflux pipelines and Enterprise Contract above" caption="Figure 20.1: The productized swaps for the hand-rolled clavis components" %}
+{% include excalidraw.html file="productized-swap" alt="Hand-rolled to productized mapping: StackRox to RHACS, Shipwright to OpenShift Builds, key-based cosign to Trusted Artifact Signer, with Konflux pipelines and Conforma above" caption="Figure 20.1: The productized swaps for the hand-rolled clavis components" %}
 
 ## Why this matters
 
@@ -35,6 +35,23 @@ series of swaps instead of a redesign. It is documentation only.
   supported install paths before you plan a migration.</p>
 </div>
 
+## Konflux and the productized pipeline
+
+Konflux is the upstream, open source project: a Kubernetes-based software
+supply chain platform that builds on Tekton for pipelines and on Tekton Chains
+for signed provenance, and that uses Conforma to check release
+policy. Red Hat's trusted application pipeline offering, referred to here as
+RHTAP, was the supported product built from that line of work. Product naming
+and packaging in this area has shifted, so read it as "the supported
+distribution of the Konflux approach" and confirm the current product name.
+
+The correspondence to clavis is structural. Both use Tekton tasks to order
+build, SBOM, scan, and sign steps. Both sign by digest and attach provenance
+through Chains. Both decide on release with a declared policy instead of a
+person. Konflux adds multi-component application modeling, integration tests,
+and a release service. clavis does not model those, and this tutorial does not
+cover them.
+
 ## The mapping
 
 | clavis primitive | What it does here | Productized counterpart |
@@ -43,9 +60,9 @@ series of swaps instead of a redesign. It is documentation only.
 | Tekton pipeline sequencing SBOM, gate, emit | Orders the steps around the build | Pipelines built on Konflux, delivered through the Red Hat trusted application pipeline offering |
 | Syft SBOM task | Produces the bill of materials | SBOM generation as a pipeline stage, with storage and analysis in Trusted Profile Analyzer |
 | StackRox with a `roxctl` gate | Scans and enforces policy at build and admission | Red Hat Advanced Cluster Security for Kubernetes (RHACS) |
-| Policy-as-code and the emit-after-gate rule | Decides whether an image may be released | Enterprise Contract, which verifies signatures, provenance, and policy against an image |
+| Policy-as-code and the emit-after-gate rule | Decides whether an image may be released | Conforma, which verifies signatures, provenance, and policy against an image |
 | Key-based cosign through Tekton Chains | Signs by digest with a cluster-held key | Trusted Artifact Signer, a self-hosted sigstore stack |
-| Hand-maintained signer trust list at admission | Admits only images signed by a known identity | Enterprise Contract and RHACS policy that reference the signer's trust root |
+| Hand-maintained signer trust list at admission | Admits only images signed by a known identity | Conforma and RHACS policy that reference the signer's trust root |
 
 ## Why the signing swap matters most
 
@@ -63,11 +80,12 @@ signing identity becomes an identity-provider claim you manage instead of a key
 file you guard. The verification side changes to match, because a verifier now
 trusts your own log and certificate authority rather than a single public key.
 
-## Where Enterprise Contract fits
+## Where Conforma fits
 
 clavis enforces its rules in three places: the scan gate at build, the merge
-check on a proposed change, and admission on the cluster. Enterprise Contract is
-a policy verifier that can run at the first two. It takes an image reference,
+check on a proposed change, and admission on the cluster. Conforma, the project
+formerly called Enterprise Contract, is a policy verifier that can run at the
+first two. It takes an image reference,
 fetches the signature and attestations, and evaluates a policy bundle against
 them. That policy can require a valid signature, a provenance statement from the
 expected pipeline, an SBOM, and no unwaived findings above a threshold.
@@ -87,6 +105,15 @@ which of the images already in the field contain a library that was just
 reported vulnerable. It complements RHACS, which watches what is running, by
 giving you the inventory view across everything you built.
 
+## What does not map
+
+The productized path replaces the build, scan, sign, and policy components. It
+does not replace the transfer gate between the connected and air-gapped lanes.
+Verifying the checksum and signature of what crosses the boundary, and
+mirroring registries and package indexes inside it, remains a program
+responsibility. A supported pipeline product also does not make the partner
+cluster FIPS-enabled, so the limits stated in the FIPS chapter still apply.
+
 ## Planning the migration
 
 Swap one component per step, and keep the pipeline's shape:
@@ -100,7 +127,7 @@ Swap one component per step, and keep the pipeline's shape:
 3. **Signing.** Introduce Trusted Artifact Signer, then change the verifier and
    admission policy to trust its roots. Run both signers in parallel for a
    release so a rollback is available.
-4. **Policy.** Express the release rules as an Enterprise Contract policy and
+4. **Policy.** Express the release rules as an Conforma policy and
    evaluate them on the merge check as well as in the pipeline.
 5. **Inventory.** Add Trusted Profile Analyzer once SBOMs flow reliably.
 
@@ -111,7 +138,7 @@ across all of them: only a passed image is announced for signing.
 
 - Every clavis primitive has a supported counterpart, and the pipeline's structure survives the swap.
 - Trusted Artifact Signer is the self-hosted sigstore alternative to key-based cosign, and it trades key custody for running a certificate authority and a log.
-- Enterprise Contract is the productized policy verifier for the rules clavis keeps in gate thresholds and signer lists.
+- Conforma is the productized policy verifier for the rules clavis keeps in gate thresholds and signer lists.
 - Migrate one component at a time, and verify product names against current Red Hat documentation first.
 
 The final chapter adds an AI proposer to the loop without giving it any authority.
@@ -119,7 +146,7 @@ The final chapter adds an AI proposer to the loop without giving it any authorit
 ## For deeper coverage
 
 - Red Hat documentation for OpenShift Builds, Red Hat Advanced Cluster Security for Kubernetes, Trusted Artifact Signer, and Trusted Profile Analyzer.
-- The Konflux project documentation and the Enterprise Contract documentation (the `ec` CLI and policy bundles).
+- The Konflux project documentation and the Conforma documentation (the `ec` CLI and policy bundles).
 - The sigstore project documentation for Fulcio, Rekor, and the cosign verification model.
 - The SLSA specification for provenance levels that these attestations target.
 
