@@ -73,7 +73,19 @@ That last step is the contract with Shipwright. Shipwright reads those result fi
 
 ## The Tekton pipeline
 
-`tekton/pipeline.yaml` defines `clavis-java-build`. Parameters are `git-revision`, `image-repository` (defaulting to the internal registry path), `central-endpoint`, and `build-name`. Two workspaces carry data between steps: `sbom` for the SBOM file and an optional `dockerconfig` for registry credentials. The five tasks run in a strict line using `runAfter`.
+`tekton/pipeline.yaml` defines `clavis-java-build`. Parameters are `git-revision`, `image-repository` (defaulting to the internal registry path), `central-endpoint`, and `build-name`. Two workspaces carry data between steps: `sbom` for the SBOM file and an optional `dockerconfig` for registry credentials. The five tasks run in a strict line using `runAfter`. Two kinds of wiring carry the design: `runAfter` sets order, and result references pass data.
+
+```yaml
+- name: scan-gate
+  runAfter: [syft-sbom]
+  params:
+    - name: image-url
+      value: $(tasks.await-buildrun.results.BUILT_REPO)
+    - name: image-digest
+      value: $(tasks.await-buildrun.results.BUILT_SHA)
+```
+
+`scan-gate` reads its inputs from `await-buildrun`, not from `syft-sbom`. Tekton would infer an ordering dependency only on `await-buildrun`, so the explicit `runAfter` is what places the SBOM step before the gate. Remove it and the gate could run in parallel with the SBOM task. Every task after `await-buildrun` receives the same repository and digest pair, so no task can be handed a mutable tag.
 
 ### create-buildrun
 
@@ -84,7 +96,28 @@ That last step is the contract with Shipwright. Shipwright reads those result fi
 [[ "$OUTPUT_IMAGE" =~ ^[a-z0-9./:_-]{1,255}$ ]] || { echo "invalid output image" >&2; exit 1; }
 ```
 
-The task builds YAML from a heredoc, so a revision string containing a newline or a quote could inject YAML or shell. The allow-list closes that route. The task writes the generated name to the `BUILDRUN_NAME` result, which is how the next task finds the run.
+The task builds YAML from a heredoc, so a revision string containing a newline or a quote could inject YAML or shell. The allow-list closes that route. The script then creates the run from a heredoc and captures the generated name:
+
+```bash
+name="$(cat <<YAML | oc create -f - -o jsonpath='{.metadata.name}'
+apiVersion: shipwright.io/v1beta1
+kind: BuildRun
+metadata:
+  generateName: ${BUILD_NAME}-
+spec:
+  build:
+    spec:
+      source:
+        type: Git
+        git:
+          url: "${GIT_URL}"
+          revision: "${GIT_REVISION}"
+...
+YAML
+)"
+```
+
+`generateName` gives each run a unique name, so repeated pipeline runs never collide. The values are double-quoted in the YAML, which is safe only because the regexes above exclude quotes and newlines. The task writes the generated name to the `BUILDRUN_NAME` result, which is how the next task finds the run.
 
 ### await-buildrun
 
@@ -98,11 +131,23 @@ The task builds YAML from a heredoc, so a revision string containing a newline o
 | empty | wait up to a grace period (90 s), then fail as status-shape skew |
 | anything else | fail as unrecognized |
 
-The empty and unrecognized branches are the interesting ones. If Shipwright changes its status schema, a naive loop would either spin forever or treat "no condition" as success. This task refuses to guess. A separate overall timeout (1500 s default) bounds the wait.
+The loop itself is a `case` on the condition status:
+
+```bash
+case "$status" in
+  True)    break ;;
+  False)   echo "BuildRun ${BUILDRUN} FAILED: reason=${reason}" >&2; exit 1 ;;
+  Unknown) echo "BuildRun ${BUILDRUN}: running (reason=${reason})" ;;
+  "")      if (( SECONDS - start > GRACE )); then exit 1; fi ;;
+  *)       echo "unrecognised Succeeded status '${status}'; failing" >&2; exit 1 ;;
+esac
+```
+
+The excerpt abbreviates the messages; the real script prints more context before each `exit 1`. The empty and unrecognized branches are the interesting ones. If Shipwright changes its status schema, a naive loop would either spin forever or treat "no condition" as success. This task refuses to guess. A separate overall timeout (1500 s default) bounds the wait.
 
 After `True`, it reads `.status.output.digest` and `.status.buildSpec.output.image`. The comment explains why the second path: because the `BuildRun` carries an inline spec, the resolved output image lives under `status.buildSpec`, and reading `spec.output.image` returned an empty repository. The digest must match `^sha256:[0-9a-f]{64}$` or the task fails. The repository is derived by stripping any `@digest` and any trailing `:tag` after the last slash.
 
-The results are named `BUILT_REPO` and `BUILT_SHA`, not `IMAGE_URL` or `IMAGE_DIGEST`, and not `BUILT_IMAGE_URL`. Tekton Chains finds signable images by matching result-name suffixes, so any name ending in `IMAGE_URL` would be signed before the gate. [Signing design]({{ '/docs/10-signing-design/' | relative_url }}) covers this in full.
+The results are named `BUILT_REPO` and `BUILT_SHA`, not `IMAGE_URL` or `IMAGE_DIGEST`, and not `BUILT_IMAGE_URL`. Tekton Chains finds signable images by matching result-name suffixes (`strings.HasSuffix` against `IMAGE_URL` and `IMAGE_DIGEST`, per the task's own comment), so any name ending in `IMAGE_URL` would be signed before the gate. That is why `BUILT_IMAGE_URL` would still fail the purpose: it ends in the matched suffix. The task's comment records this reasoning next to the result declarations, which is where the next maintainer will look before renaming them. [Signing design]({{ '/docs/10-signing-design/' | relative_url }}) covers this in full.
 
 ### syft-sbom
 
@@ -110,13 +155,31 @@ The results are named `BUILT_REPO` and `BUILT_SHA`, not `IMAGE_URL` or `IMAGE_DI
 
 ### scan-gate
 
-`clavis-scan-gate` runs `roxctl image check` against `<repo>@<digest>` with an API token from a Secret (`stackrox-roxctl-token`, key `token`), loaded through `valueFrom.secretKeyRef` so it never appears in the manifest. The script builds an argument array, optionally appends `--insecure-skip-tls-verify` (only for CRC's self-signed Central route, off by default), and runs the command under `set -e`. A non-zero exit fails the task and the pipeline.
+`clavis-scan-gate` runs `roxctl image check` against `<repo>@<digest>` with an API token from a Secret (`stackrox-roxctl-token`, key `token`), loaded through `valueFrom.secretKeyRef` so it never appears in the manifest. The script builds an argument array, optionally appends `--insecure-skip-tls-verify` (only for CRC's self-signed Central route, off by default), and runs the command under `set -e`. The core is two lines:
+
+```bash
+args=(image check --endpoint "$CENTRAL" --image "$IMAGE" --output table --send-notifications=false)
+[[ "$INSECURE" == "true" ]] && args+=(--insecure-skip-tls-verify)
+roxctl "${args[@]}"
+```
+
+`IMAGE` is `<repo>@<digest>`, so the scan covers exactly the pushed bytes. A non-zero exit fails the task and the pipeline.
 
 There is no flag to name policies. `roxctl image check` evaluates everything Central has and fails only if a policy with build-stage enforcement is violated. If Central has no such policy, the command exits 0 and the gate passes. [The scan gate]({{ '/docs/09-the-scan-gate/' | relative_url }}) returns to this dependency.
 
 ### emit-image
 
-`clavis-emit-image` takes `image-url` and `image-digest`, re-validates the digest pattern, and writes them to results named `IMAGE_URL` and `IMAGE_DIGEST`. It is nearly empty: its only job is to exist after the gate. The pipeline then exposes those two names as pipeline results, which are only produced if every earlier task succeeded.
+`clavis-emit-image` takes `image-url` and `image-digest`, re-validates the digest pattern, and writes them to results named `IMAGE_URL` and `IMAGE_DIGEST`. Its body is three lines:
+
+```bash
+[[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "bad digest: $DIGEST" >&2; exit 1; }
+printf '%s' "$URL" > "$(results.IMAGE_URL.path)"
+printf '%s' "$DIGEST" > "$(results.IMAGE_DIGEST.path)"
+```
+
+The task is nearly empty by design. Chains signs the images named in `IMAGE_URL` and `IMAGE_DIGEST` results, and it does not know about the gate. The only way to make "signed" imply "scanned" is to make the first appearance of those result names depend on the gate, which `runAfter: [scan-gate]` does. If `await-buildrun` emitted `IMAGE_*` directly, an image that failed the gate would already carry a signature and an attestation. The pipeline-level `IMAGE_URL` and `IMAGE_DIGEST` results point at this task's results, so a pipeline that fails earlier never produces them.
+
+One fragile point remains. `emit-image` does not check that the gate passed; it trusts the pipeline graph. Anyone who edits `runAfter` so that `emit-image` no longer follows `scan-gate` removes the guarantee without any task failing.
 
 ### RBAC
 

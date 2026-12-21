@@ -39,6 +39,21 @@ This chapter sets the vocabulary the later chapters use.
 
 Some pieces of the third claim have a static half. A check that the Containerfile starts from UBI only and vendors no crypto wheels reads files and needs no cluster, so it is CRC-provable. What it cannot show is that the deployed image behaves inside a validated module.
 
+## Where each piece executes
+
+The claim split is about the cluster. The repo split is about which lane runs what, and it determines which inputs each piece may touch.
+
+| Piece | Lives in | Runs on | Inputs it may use |
+|---|---|---|---|
+| Quarkus service, Shipwright build, Tekton pipeline (SBOM, scan gate, emit) | `clavis-java` | Connected side | Public registries and dependency feeds, with digest-pinned base images |
+| Transfer gate (`verify-bundle.sh`) | `clavis-python` | The boundary, on ingest | A bundle with a checksum manifest and a detached signature, checked against a pre-trusted public key |
+| FastAPI service, air-gap build strategy, Tekton pipeline | `clavis-python` | Air-gapped side | Only the internal mirrors that the verified bundle populated |
+| Operators, signing, scanning, Argo CD and Rollouts, observability | `clavis-gitops` | The cluster | Desired state committed to the repo |
+
+Both build repos use the same pipeline stages: create the build, wait for it, generate an SBOM, scan, and emit the image. The difference is where the inputs come from. The Python lane's build strategy is a separate air-gap variant, and its builder image is mirrored internally rather than pulled from a public registry.
+
+Two consequences follow. First, a pass on the connected side says nothing about the air-gapped build, because the same code runs against different inputs. Second, the transfer gate is the only place that lets bytes cross, so its checks (signature first, then every checksum, rejecting the whole bundle on any mismatch) carry the trust of everything the high side builds. It is currently a skeleton that shows that shape and has not been exercised against a real bundle.
+
 ## How to read the banners
 
 Each chapter carries two signals.

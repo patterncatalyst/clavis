@@ -83,6 +83,8 @@ Third, a native-image build would need the same exclusion at build time, because
 
 The Python lane has a related note rather than a fix. OpenSSL 3.5 offers the X25519MLKEM768 hybrid by default and this lane has not changed that default.
 
+Under FIPS this also fixes the scope of post-quantum work. ML-KEM key exchange is not available to the application while the filter is active, so the images do not offer in-app post-quantum TLS. The pin is the correct state for a FIPS target today, and it is revisited when the FIPS module and the JDK agree on ML-KEM.
+
 The setting is a workaround, marked in the Containerfile for removal once the upstream interaction between the filter and `NamedGroup` is fixed. Neither the failure without it nor the success with it has been observed, because both need a FIPS host.
 
 ## What is provable where

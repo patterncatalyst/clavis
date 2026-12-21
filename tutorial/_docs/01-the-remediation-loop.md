@@ -65,6 +65,10 @@ The repo boundaries are not tidiness. Each one marks a place where trust changes
 
 The loop has one property that shows in code: each stage consumes the previous stage's output by digest, never by tag. A tag such as `1.24` can move. A digest such as `sha256:1eaf...` names exact bytes. The build emits a digest, the SBOM and scan run against that digest, the signature binds to that digest, and the GitOps commit records that digest. If any stage used a tag, the evidence from earlier stages would no longer describe what runs.
 
+This is also why a merged fix does not close the loop. A merge proves that source changed. It says nothing about which bytes a cluster is running, because a build can fail, a sync can lag, and a canary can be rolled back. The scanner's re-check is the only stage that reads the running digest and compares it to the feed, so it is the only stage whose result describes production. The scan gate in stage 5 is a different control: it runs before delivery and stops a bad image from shipping, while the re-scan in stage 8 confirms what shipped.
+
+The gate in stage 5 also fails closed. A scan that errors or cannot reach its data produces no passing result, so the image is not emitted. An unknown state is treated the same as a failing one.
+
 The fragile parts are the transfer gate and the cluster side. The transfer gate between the lanes is a stub at this point: it shows the shape of the check but does not yet define a vetted bundle format. The cluster-side stages have not been run on a live cluster. [What runs where]({% raw %}{{ '/docs/02-what-runs-where/' | relative_url }}{% endraw %}) separates what has been shown from what has not.
 
 ## What you learned

@@ -80,6 +80,16 @@ digest, and a commit to the GitOps repository is what deploys it. In a
 multi-partner program, that separation lets each partner environment track its
 own approved digest while the build lanes stay shared.
 
+## Scanner data crosses the gate too
+
+An air gap affects the scan gate as well as the build inputs. A scanner can
+only match against the vulnerability data it has. In a disconnected
+environment that data arrives through the same controlled transfer as
+packages, on a schedule, so a clean result means "clean as of the last
+imported feed." Record the feed date with each scan result, and set a maximum
+age after which the gate fails closed. Without that, a stale feed turns the
+gate into a source of false confidence.
+
 ## What carries over and what you would swap
 
 Most of the structure transfers directly. Three decisions are specific to how

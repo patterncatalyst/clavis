@@ -24,9 +24,10 @@ By the end of this chapter you can:
 
 clavis chases CVEs downstream: scan, fix, rebuild, re-scan. A base image with
 fewer packages gives that loop less to chase, because every package you do not
-ship is a package that cannot carry a finding. Project Hummingbird is Red Hat's
-catalog of minimal, hardened images rebuilt continuously from fresh source, with
-a goal of near-zero known CVEs. This chapter is documentation only. It adds no
+ship is a package that cannot carry a finding. Project Hummingbird is a Red Hat effort
+to provide minimal, hardened container images that are rebuilt frequently, with
+the aim of keeping known CVEs close to zero. Treat that as a stated goal, not
+a guarantee for any given tag. This chapter is documentation only. It adds no
 code to the clavis repositories and shows no run against a cluster.
 
 ## Multi-stage builds
@@ -55,8 +56,9 @@ the same either way.
 
 The rules that keep this pattern working:
 
-- **Build on the fuller image, run on the smaller one.** Hummingbird publishes
-  builder variants with a shell and package manager for the build stage. Where
+- **Build on the fuller image, run on the smaller one.** Hummingbird documents
+  builder variants with a shell and package manager for the build stage (check
+  the catalog for the current ones). Where
   no suitable builder exists, or the build needs tooling it lacks, a UBI builder
   is a normal choice. A common real shape is a UBI builder for Maven and a
   Hummingbird runtime for the JVM.
@@ -157,9 +159,11 @@ first incident, not during it.
   if every other property improves.</p>
 </div>
 
-Hummingbird publishes FIPS variants, tagged with a `-fips` suffix, that enforce
-FIPS algorithms by default. Treat that as the starting point for a check, not the
-end of one. Before adopting a Hummingbird runtime in a FIPS program:
+Hummingbird documents FIPS-oriented image variants. Confirm in the current
+catalog which variants exist, how they are named, and what they enforce. Treat
+that as the starting point for a check, not the end of one. A variant that
+restricts algorithms to the FIPS set is a different claim from one that
+ships a validated module, and a program needs the second. Before adopting a Hummingbird runtime in a FIPS program:
 
 1. Identify which OpenSSL build the application links at runtime.
 2. Confirm the runtime image ships that module, and look up its validation

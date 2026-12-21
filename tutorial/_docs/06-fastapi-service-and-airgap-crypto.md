@@ -93,6 +93,17 @@ Under FIPS, OpenSSL rejects SHA-1 for security uses, but the flag tells it this 
 
 The TLS test defaults to an in-process loopback server, which keeps it usable in an air-gapped namespace. `_loopback()` calls `self_signed_cert()` (an ephemeral ECDSA P-256 certificate valid for one hour with a `localhost` SAN), writes the key with `os.O_CREAT | os.O_EXCL` and mode `0o600` so another process cannot pre-create or read it, and starts a server thread on `127.0.0.1` port 0. The client context comes from `_context()`, which sets `minimum_version = TLSv1_3`. `_describe()` reports `tls.version()`, the cipher tuple, and `ssl.OPENSSL_VERSION`.
 
+The context helper is where the TLS floor is set, and the loopback client trusts only the ephemeral certificate it just made:
+
+```python
+def _context(ca_file: str | None) -> ssl.SSLContext:
+    ctx = ssl.create_default_context(cafile=ca_file)
+    ctx.minimum_version = ssl.TLSVersion.TLSv1_3
+    return ctx
+```
+
+The client connects with `server_hostname="localhost"`, so hostname verification is on even for the loopback case. The server thread accepts one connection and reads one byte, which is enough to complete the handshake. A temporary directory holds the certificate and key and is removed when the `with` block exits.
+
 To probe a real endpoint such as the internal registry, set `TLS_SELFTEST_URL` (and optionally `TLS_SELFTEST_CA_FILE` for an internal CA). The target is read only from the environment and never from the request, so the endpoint cannot be used for server-side request forgery. `_remote()` additionally rejects anything but an `https` URL with a hostname.
 
 ## The Containerfile, stage by stage
@@ -108,6 +119,18 @@ Both base images are pinned by digest. The build stage is `ubi10/ubi`; the runti
 3. Install the full hashed set with `--no-build-isolation --no-binary cryptography`. `cffi` is already present, so `cryptography`'s build finds it.
 4. Install the app itself with `--no-deps`.
 5. Uninstall the build tools so they do not reach the venv that is copied out.
+
+The install step itself is a single shell block. The first lines pick the index flags from `AIRGAP`, and the rest are the five steps:
+
+```bash
+UVI="/opt/uv/bin/uv pip install --python $VENV_PY $FLAGS --require-hashes"
+$UVI -r build/build-requirements.txt
+python3.14 -I build/select-requirements.py requirements.txt cffi > cffi.txt
+$UVI --no-deps --no-build-isolation --no-binary cffi -v -r cffi.txt
+$UVI --no-build-isolation --no-binary cryptography -v -r requirements.txt
+```
+
+`select-requirements.py` prints the named package's block from the hashed file, including its indented `--hash` lines, so the `cffi` install is still hash-checked. `--no-deps` is safe there because the full set follows. The `AIRGAP` switch that fills `$FLAGS` is covered in the next chapter.
 
 `--no-build-isolation` matters: without it, the build backend would create a temporary environment and fetch its own requirements, which are not hashed and in an air gap are not reachable. With it, the build uses the tools installed in step 1. `--no-binary` forces the sdist for exactly the two packages that carry native code. Other packages may still come as wheels, but they are pure Python or have no crypto of their own, and every file is still hash-checked.
 
@@ -127,6 +150,14 @@ curl -s localhost:8080/crypto-selftest
 ```
 
 Local builds run online; `scripts/verify-local.sh` automates build, run, and probe. In the response, expect `libcrypto_loaded_from` to list a path such as `/usr/lib64/libcrypto.so.3`, `uses_system_openssl` to be `true`, and `openssl_fips_mode_observed` to be `false` on a non-FIPS host. `/tls-selftest` should report `TLSv1.3`.
+
+## Fragile bits
+
+- `uses_system_openssl` depends on the path prefix. An image that installs OpenSSL somewhere other than `/usr/lib` or `/lib` would report `false` even when the library is the system one.
+- `/proc/self/maps` lists only libraries already mapped. The endpoint calls RSA and hashing first so `libcrypto` is loaded before the read.
+- The `uv pip uninstall` list in step 5 is a fixed set of names. If a new build backend appears in `build-requirements.txt`, it must be added or it ships in the runtime venv.
+- The venv path `/app/.venv` appears in the build stage, the `COPY`, and the `PATH`. Changing it in one place breaks the others.
+- `backend._fips_enabled` is a private attribute of `cryptography`, so it can change between releases.
 
 ## Cross-check
 
