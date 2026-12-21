@@ -82,7 +82,7 @@ This supersedes `demo/DEMO-PREREQUISITES.md` (which becomes a pointer to Track 0
 ## Feeding the modules from the live run
 
 Every module's Steps/Verify are filled with **real captured output** from the
-Band 2 live run on CRC (see `clavis-gitops/_plans/r01-band2-plan.md`). Nothing is
+live run on CRC (see `clavis-gitops/_plans/r01-delivery-plan.md`). Nothing is
 asserted that was not run. Verification footers state the cluster the run was
 captured on.
 
@@ -98,5 +98,5 @@ Subscriptions.
 
 1. Scaffold the workshop variant in `lgtm-tutorial` (collection, layout, nav, CSS).
 2. Author Track 0 (setup/tooling) — no cluster needed.
-3. As each Band 2 phase lands live, author its track with captured output.
+3. As each delivery-layer phase lands live, author its track with captured output.
 4. Fold `/demos/` into the matching modules; keep the concept chapters linked.

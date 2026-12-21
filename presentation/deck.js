@@ -14,7 +14,7 @@ const {
 } = H;
 
 // Output filename - bump the major on a new section, .x on a fix.
-const OUT = "clavis-r00.0.pptx";
+const OUT = require("path").join(__dirname, "clavis-r00.0.pptx");
 const REV = "r00.0";
 
 const pres = newDeck();

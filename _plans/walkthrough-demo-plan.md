@@ -1,6 +1,6 @@
 # Walkthrough demo build plan (feature/walkthrough-demo)
 
-Modeled on `quarkus-optimization` (`_demos/` collection + `java-optimization-demos/*/demo.sh` + `presentation/PRESENTER-GUIDE.md`). Authored now; the live run needs CRC 5, so every page and script is marked not-yet-run until the cluster is up.
+Modeled on a sibling optimization-demos project (`_demos/` collection + `java-optimization-demos/*/demo.sh` + `presentation/PRESENTER-GUIDE.md`). Authored now; the live run needs CRC 5, so every page and script is marked not-yet-run until the cluster is up.
 
 ## The 6 demo steps (shared contract)
 
@@ -18,7 +18,7 @@ Modeled on `quarkus-optimization` (`_demos/` collection + `java-optimization-dem
 - **A — site plumbing**: `tutorial/_config.yml` (add `demos` collection, default layout `demo`), `tutorial/_layouts/demo.html` (clavis tokens), `tutorial/assets/css/site.css` (demo classes in amber palette), `tutorial/_includes/header.html` + `footer.html` (Demos nav), `tutorial/_demos/index.html` (table listing).
 - **B — demo step pages**: `tutorial/_demos/demo-0N-*.md` (6), quarkus demo-02 format, front-matter contract below.
 - **C — control scripts**: `demo/lib.sh`, `demo/demo-0N-*.sh` (6), `demo/run-all.sh`, `demo/DEMO-PREREQUISITES.md`, rewrite `demo/README.md`. shellcheck --severity=warning clean.
-- **D — presenter guide**: `demo/PRESENTER-GUIDE.md` mapping 6 steps to the deck close (deck is S12, next).
+- **D — presenter guide**: `demo/PRESENTER-GUIDE.md` mapping 6 steps to the deck close (the deck comes next).
 - **E — chapter 17 overview**: rewrite `tutorial/_docs/17-the-walkthrough.md` to link `/demos/`, keep honest banner.
 
 ## demo page front-matter contract
@@ -29,4 +29,4 @@ Modeled on `quarkus-optimization` (`_demos/` collection + `java-optimization-dem
 - /demos/ renders; 6 pages render; prev/next chain intact; Demos in nav.
 - Every demo page + chapter 17 carries the not-yet-run (needs CRC 5) callout.
 - `shellcheck --severity=warning demo/*.sh` clean.
-- Voice: 0 ban-tier on new prose; no leaked codes (S#, Band N, internal project names, B1-B4).
+- Voice: 0 ban-tier on new prose; no leaked internal codes or codenames.
