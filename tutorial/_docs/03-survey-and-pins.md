@@ -95,7 +95,7 @@ The Python lane needs Python 3.14 from the UBI 10 stream. The survey checked and
 The SURVEY files end with a to-do that marks the edge of what has been confirmed:
 
 ```text
-TODO(verify-on-CRC5): operator CSV channels
+TODO(verify-on-cluster): operator CSV channels
   OpenShift Pipelines, Shipwright, Argo CD/GitOps,
   Argo Rollouts, StackRox, OpenTelemetry
 ```
