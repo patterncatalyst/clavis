@@ -144,7 +144,7 @@ divider("05", "Supply-chain integrity", "SBOMs, the scan gate, signing design, a
   const s = S();
   addDiagramSlide(s, "INTEGRITY · SIGNING", "Emit after the gate, then sign", "emit-after-gate-chains",
     "Key-based cosign, transparency.enabled=false (no Rekor, no Fulcio); Chains signs only the gated digest.");
-  addNotes(s, "Tekton Chains signs what the pipeline emits. If the image were emitted before the scan gate, an ungated digest would be signed and the signature would look like approval. Emitting only after the gate means every signed digest has already passed. We sign with a key we hold, with transparency disabled, because keyless signing needs Fulcio and Rekor and both need network reach that an air gap does not have. The public half of the key is what admission policy uses. The trade-off is that we own key custody and rotation.");
+  addNotes(s, "Tekton Chains signs what the pipeline emits. If the image were emitted before the scan gate, an ungated digest would be signed and the signature would look like approval. Emitting only after the gate means every digest this pipeline signs has already passed. Chains would sign an image named by any other run on the cluster too, so verifiers also check the signed provenance: it names the pipeline and shows the gate task succeeded. We sign with a key we hold, with transparency disabled, because keyless signing needs Fulcio and Rekor and both need network reach that an air gap does not have. The public half of the key is what admission policy uses. The trade-off is that we own key custody and rotation.");
 }
 
 {
