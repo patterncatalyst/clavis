@@ -35,7 +35,7 @@ clavis signs with a cosign key pair, driven by Tekton Chains. Three choices foll
 
 **No Fulcio.** Follows from the first choice. There are no certificates, only a key.
 
-Chains stores signatures and attestations next to the image in the OCI registry, in the same referrer-adjacent way the SBOM was attached in the [SBOM chapter]({{ '/docs/08-sbom-with-syft/' | relative_url }}). The signing configuration is applied from the GitOps repository, in `infrastructure/tektonconfig-chains.yaml`. These are the settings that matter, as they appear in the `chains-config` ConfigMap:
+Chains stores signatures and attestations next to the image in the OCI registry, in the same referrer-adjacent way the SBOM was attached in the [SBOM chapter]({{ '/docs/08-sbom-with-syft/' | relative_url }}). The signing configuration is applied from the GitOps repository, in `infrastructure/tektonconfig.yaml`. These are the settings that matter, as they appear in the `chains-config` ConfigMap:
 
 ```yaml
 data:
