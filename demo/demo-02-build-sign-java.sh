@@ -35,7 +35,7 @@ step 2 "Start the pipeline on a pinned commit"
 info "git-revision is a commit SHA, never a branch name, so the run is reproducible."
 run tkn pipeline start clavis-java-build -n "$CLAVIS_NS" \
     --param git-revision="${CLAVIS_JAVA_SHA:-<commit-sha>}" \
-    --param central-endpoint="${CLAVIS_CENTRAL:-central-stackrox.apps-crc.testing:443}" \
+    --param central-endpoint="$CLAVIS_CENTRAL_IN_CLUSTER" \
     --workspace name=sbom,volumeClaimTemplateFile=sbom-pvc.yaml \
     --workspace name=dockerconfig,secret=clavis-registry-auth \
     --exit-with-pipelinerun-error \

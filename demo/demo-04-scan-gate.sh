@@ -41,10 +41,10 @@ if [ "$EXPLAIN" = "1" ]; then
 else
     VULN_IMAGE="${CLAVIS_VULN_IMAGE:?set CLAVIS_VULN_IMAGE to repo@digest}"
     printf '%s  $ roxctl image check --image %s --endpoint %s%s\n' "$BOLD" "$VULN_IMAGE" \
-        "${CLAVIS_CENTRAL:-central-stackrox.apps-crc.testing:443}" "$RESET"
+        "$CLAVIS_CENTRAL" "$RESET"
     rc=0
     out="$(roxctl image check --image "$VULN_IMAGE" \
-        --endpoint "${CLAVIS_CENTRAL:-central-stackrox.apps-crc.testing:443}" 2>&1)" || rc=$?
+        --endpoint "$CLAVIS_CENTRAL" 2>&1)" || rc=$?
     printf '%s\n' "$out"
     if [ "$rc" -eq 0 ]; then
         fail "The gate passed a vulnerable image. Check the build-stage policy in Central."

@@ -28,6 +28,10 @@ CLAVIS_NS="${CLAVIS_NS:-clavis}"
 CLAVIS_NS_HIGH="${CLAVIS_NS_HIGH:-clavis-highside}"
 CLAVIS_REGISTRY="${CLAVIS_REGISTRY:-image-registry.openshift-image-registry.svc:5000}"
 CLAVIS_ORG="${CLAVIS_ORG:-https://github.com/patterncatalyst}"
+# StackRox Central as pipeline runs reach it (clavis-gitops admission requires
+# this value for every clavis-* run), and as roxctl on this machine reaches it.
+CLAVIS_CENTRAL_IN_CLUSTER="${CLAVIS_CENTRAL_IN_CLUSTER:-central.stackrox.svc:443}"
+CLAVIS_CENTRAL="${CLAVIS_CENTRAL:-central-stackrox.apps-crc.testing:443}"
 # Directory holding local clones of clavis-java, clavis-python and clavis-gitops.
 CLAVIS_HOME="${CLAVIS_HOME:-$HOME/Dev}"
 

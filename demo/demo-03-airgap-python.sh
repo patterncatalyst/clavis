@@ -47,7 +47,8 @@ info "AIRGAP=1 uses --no-index --find-links against the internal mirror, with --
 run oc apply -k "$CLAVIS_HOME/clavis-python/shipwright" -n "$CLAVIS_NS_HIGH"
 run oc apply -k "$CLAVIS_HOME/clavis-python/tekton" -n "$CLAVIS_NS_HIGH"
 run tkn pipeline start clavis-python -n "$CLAVIS_NS_HIGH" \
-    --param central-endpoint="${CLAVIS_CENTRAL:-central-stackrox.apps-crc.testing:443}" \
+    --param central-endpoint="$CLAVIS_CENTRAL_IN_CLUSTER" \
+    --serviceaccount clavis-builder \
     --exit-with-pipelinerun-error \
     --showlog
 PROVES "intent: the build installs from the internal mirror only. Egress blocking is checked by clavis-gitops infrastructure/verify-airgap.sh; this step does not assert it yet"
