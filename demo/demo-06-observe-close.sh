@@ -41,6 +41,7 @@ info "Pin a dependency to a version with a fixable CVE and push it."
 show "git -C clavis-java commit -am 'test: pin vulnerable dependency'"
 run tkn pipeline start clavis-java-build -n "$CLAVIS_NS" \
     --param git-revision="${CLAVIS_JAVA_BAD_SHA:-<commit-sha>}" \
+    --param central-endpoint="$CLAVIS_CENTRAL_IN_CLUSTER" \
     --exit-with-pipelinerun-error --showlog \
     || ok "pipeline failed at the gate, as intended"
 if [ "$EXPLAIN" != "1" ]; then
@@ -58,6 +59,7 @@ info "Revert the pin to the fixed version, rebuild, and run the gate again."
 STARTED="$(date +%s)"
 run tkn pipeline start clavis-java-build -n "$CLAVIS_NS" \
     --param git-revision="${CLAVIS_JAVA_FIXED_SHA:-<commit-sha>}" \
+    --param central-endpoint="$CLAVIS_CENTRAL_IN_CLUSTER" \
     --exit-with-pipelinerun-error --showlog
 FIXED_DIGEST="<IMAGE_URL>@<IMAGE_DIGEST of the fixed run>"
 if [ "$EXPLAIN" != "1" ]; then
@@ -70,7 +72,7 @@ if [ "$EXPLAIN" != "1" ]; then
     FIXED_DIGEST="$FIXED_URL@$FIXED_SHA"
 fi
 run roxctl image check --image "$FIXED_DIGEST" \
-    --endpoint "${CLAVIS_CENTRAL:-central-stackrox.apps-crc.testing:443}"
+    --endpoint "$CLAVIS_CENTRAL"
 if [ "$EXPLAIN" != "1" ]; then
     # Reached only if the re-scan exited 0 (set -e).
     ok "Loop closed in $(( $(date +%s) - STARTED )) seconds from pipeline start to clean scan (MTTR for this demo CVE)"
