@@ -151,15 +151,14 @@ The results are named `BUILT_REPO` and `BUILT_SHA`, not `IMAGE_URL` or `IMAGE_DI
 
 ### syft-sbom
 
-`clavis-syft-sbom` runs two steps over a shared `sbom` workspace. `syft` scans `registry:<repo>@<digest>` and writes `sbom.spdx.json` as SPDX JSON. `attach` uses `oras attach` with `--artifact-type application/spdx+json` to store the file in the registry as an OCI referrer of the image. Both images are pinned by digest, and the `DOCKER_CONFIG` variable points at the projected credentials workspace. Scanning by digest means the SBOM describes exactly the image that was built, not whatever the tag points at later.
+`clavis-syft-sbom` runs two steps over a shared `sbom` workspace. `syft` scans `registry:<repo>@<digest>` and writes `sbom.spdx.json` as SPDX JSON. `attach` uses `oras push` with `--artifact-type application/spdx+json` to store the file in the image's repository under the tag `sha256-<hex>.sbom`, derived from the digest (the OpenShift registry rejects the tag index `oras attach` would fall back to). Both images are pinned by digest, and the `DOCKER_CONFIG` variable points at the projected credentials workspace. Scanning by digest means the SBOM describes exactly the image that was built, not whatever the tag points at later.
 
 ### scan-gate
 
-`clavis-scan-gate` runs `roxctl image check` against `<repo>@<digest>` with an API token from a Secret (`stackrox-roxctl-token`, key `token`), loaded through `valueFrom.secretKeyRef` so it never appears in the manifest. The script builds an argument array, optionally appends `--insecure-skip-tls-verify` (only for CRC's self-signed Central route, off by default), and runs the command under `set -e`. The core is two lines:
+`clavis-scan-gate` runs `roxctl image check` against `<repo>@<digest>` with an API token from a Secret (`stackrox-roxctl-token`, key `token`), loaded through `valueFrom.secretKeyRef` so it never appears in the manifest. roxctl verifies Central's certificate against ConfigMap `stackrox-central-ca`, and `--namespace` names the namespace whose pull secrets StackRox uses to read the image. The script builds an argument array and runs it under `set -e`:
 
 ```bash
-args=(image check --endpoint "$CENTRAL" --image "$IMAGE" --output table --send-notifications=false)
-[[ "$INSECURE" == "true" ]] && args+=(--insecure-skip-tls-verify)
+args=(image check --endpoint "$CENTRAL" --image "$IMAGE" --namespace "$NAMESPACE" --output table --send-notifications=false)
 roxctl "${args[@]}"
 ```
 
@@ -192,7 +191,7 @@ oc apply -k shipwright/
 oc apply -k tekton/
 ```
 
-Then create a `PipelineRun` that sets `git-revision` to a commit SHA and `central-endpoint` to `host:443`, and binds a `volumeClaimTemplate` for `sbom` and a Secret projected as `config.json` for `dockerconfig`. The README has the exact workspace block. Watch with `tkn pipelinerun logs -f`. A healthy run ends with `built <repo>@sha256:...` from await, an SBOM referrer visible with `oras discover`, a clean gate table, and `emitted <repo>@<digest>`.
+Then create a `PipelineRun` that sets `git-revision` to a commit SHA and `central-endpoint` to `central.stackrox.svc:443`, and binds a `volumeClaimTemplate` for `sbom` and the `clavis-registry-auth` Secret for `dockerconfig`. The README has the exact workspace block. Watch with `tkn pipelinerun logs -f`. A healthy run ends with `built <repo>@sha256:...` from await, a `sha256-<hex>.sbom` tag beside the image, a clean gate table, and `emitted <repo>@<digest>`.
 
 ## What you learned
 
@@ -212,5 +211,4 @@ The next chapter turns to the Python lane, where the build must work with no net
 
 ---
 
-*Verification status: <span class="status status--unverified">unverified</span>.
-The manifests parse as YAML, the Shipwright resources validate against the v0.20.0 CRD schemas, and the await task's branch logic ran against a stubbed `oc`. The pipeline has not run on a cluster. Confirm on a live run: the buildah step under its SCC, the push to the internal registry, `oras attach` against that registry, `roxctl` behavior when Central enforces a build-stage policy, and Chains signing on the emitted results.*
+*Verification status: <span class="status status--verified">Java lane verified on OpenShift Local 4.22.14</span>. `clavis-java-build` ran green end to end: the BuildRun, the Syft SBOM pushed to the tag `sha256-<hex>.sbom`, the scan gate (`roxctl image check` against `central.stackrox.svc:443`, TLS verified against the ConfigMap `stackrox-central-ca`), `emit-image`, and the Tekton Chains signature and provenance. A run whose image had a fixable Important CVE failed at the scan gate, skipped `emit-image` and produced no signature. The Python lane has not run on a cluster yet.*

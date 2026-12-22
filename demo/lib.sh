@@ -139,5 +139,5 @@ require_crc() {
 
 # Print the honest-status header every script shows.
 status_note() {
-    warn "Not yet run end to end on OpenShift Local."
+    warn "Run piecewise on OpenShift Local 4.22.14; not yet end to end as one walkthrough."
 }
