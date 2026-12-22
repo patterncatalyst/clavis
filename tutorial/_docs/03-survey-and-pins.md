@@ -78,7 +78,7 @@ Read the table against the multi-stage pattern. Each lane has a fuller image to 
 
 ### Tool images in the pipelines
 
-The four base images are not the only digests. The Tekton tasks pull tool images, and each is pinned by digest too: Syft (v1.58.0) for the SBOM, ORAS (v1.5.0) to attach it, `roxctl` 5.0.2 for the scan gate, an `origin-cli` image for the BuildRun steps, and `ubi-minimal` 10.3 for the emit step. The Shipwright build strategies pin their builder image the same way. The reason is the same as for base images: a pipeline step that pulled a moving tag would change what scans and signs the image without any commit saying so.
+The four base images are not the only digests. The Tekton tasks pull tool images, and each is pinned by digest too: Syft (v1.58.0) for the SBOM and ORAS (v1.5.0) to attach it, both rebuilt on UBI 10 from `clavis-gitops/tools/`; Red Hat `roxctl` 5.0.2 for the scan gate; Red Hat `ose-cli` 4.22 for the BuildRun steps; and `ubi-minimal` 10.3 for the emit step. The Shipwright build strategies pin their builder image the same way. The reason is the same as for base images: a pipeline step that pulled a moving tag would change what scans and signs the image without any commit saying so.
 
 This resolves an apparent conflict in the table above. The workstation `roxctl` is deferred, but the scan-gate task already runs a pinned `roxctl` 5.0.2 image, matching the StackRox pin. The deferred item is the local CLI, which has to be matched against a running Central before it is installed.
 

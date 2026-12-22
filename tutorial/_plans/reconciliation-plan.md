@@ -30,9 +30,8 @@ it to verified with the observation that settled it.
 
 ## Cross-repo follow-ups (not blocking the tutorial)
 
-- `origin-cli` image pin skew: clavis-java Tekton tasks pin `origin-cli:5.0`, the
-  clavis-python task pins an `origin-cli` image commented 4.22. Confirm whether
-  intentional and align if not. (Lives in the build repos, not the tutorial.)
+- Resolved 2026-12-22: both lanes now run Red Hat `ose-cli` 4.22 by the same
+  index digest; `origin-cli` is gone.
 
 ## Diagram opportunities (noted, not yet generated)
 

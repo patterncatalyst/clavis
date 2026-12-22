@@ -91,6 +91,105 @@ run() {
     "$@"
 }
 
+# Each demo run of `tkn pipeline start` carries a unique label so later steps
+# read that run and no other: pass --labels "$(run_label "$id")" and look the
+# run up with run_name. tkn 0.31 `pipeline start --showlog` exits 0 when a run
+# fails, so the outcome is always read from the PipelineRun status.
+RUN_LABEL_KEY="clavis.patterncatalyst.io/demo-run"
+new_run_id() { printf 'demo-%s-%s-%s' "$$" "$(date +%s)" "$RANDOM$RANDOM"; }
+# The enforced policy the negative run must trip (clavis-gitops stackrox/policies).
+GATE_POLICY="${CLAVIS_GATE_POLICY:-clavis: fixable Important or Critical CVE}"
+run_label() { printf '%s=%s' "$RUN_LABEL_KEY" "$1"; }
+
+# run_name <ns> <run-id>: print the PipelineRun name for that id.
+run_name() {
+    if [ "$EXPLAIN" = "1" ]; then
+        printf '<pipelinerun>'
+        return 0
+    fi
+    local names
+    names="$(oc get pipelinerun -n "$1" -l "$(run_label "$2")" -o name)" || return 2
+    case "$names" in
+        "") fail "no PipelineRun labelled $(run_label "$2") in $1"; return 2 ;;
+        *$'\n'*) fail "more than one PipelineRun labelled $(run_label "$2") in $1"; return 2 ;;
+    esac
+    printf '%s' "${names#pipelinerun.tekton.dev/}"
+}
+
+# run_outcome <ns> <pipelinerun>: wait for the run to finish, then return
+# 0 when Succeeded=True, 1 when Succeeded=False, 2 when it cannot be read or
+# is still running after 5 minutes. Callers treat 2 as an error every time.
+run_outcome() {
+    local status="" _
+    for _ in $(seq 1 60); do
+        status="$(oc get pipelinerun "$2" -n "$1" \
+            -o jsonpath='{.status.conditions[?(@.type=="Succeeded")].status}')" || return 2
+        case "$status" in
+            True) info "PipelineRun $2: Succeeded=True"; return 0 ;;
+            False) info "PipelineRun $2: Succeeded=False"; return 1 ;;
+        esac
+        sleep 5
+    done
+    fail "PipelineRun $2 has not finished (Succeeded=${status:-Unknown})"
+    return 2
+}
+
+# expect_run_succeeded <ns> <run-id> <what>: exit unless the run succeeded.
+expect_run_succeeded() {
+    if [ "$EXPLAIN" = "1" ]; then
+        return 0
+    fi
+    local pr rc=0
+    pr="$(run_name "$1" "$2")" || exit 1
+    run_outcome "$1" "$pr" || rc=$?
+    [ "$rc" -eq 0 ] || { fail "$3 did not succeed (PipelineRun $pr)"; exit 1; }
+}
+
+# expect_gate_failure <ns> <run-id>: exit unless the run failed because the
+# scan-gate task failed and emit-image never ran. Any other failure (an image
+# pull, a build error, a timeout) is not evidence that the gate works.
+expect_gate_failure() {
+    if [ "$EXPLAIN" = "1" ]; then
+        return 0
+    fi
+    local pr rc=0 tr gate skipped logs
+    pr="$(run_name "$1" "$2")" || exit 1
+    run_outcome "$1" "$pr" || rc=$?
+    case "$rc" in
+        0) fail "the vulnerable run succeeded (PipelineRun $pr). The gate did not stop it."; exit 1 ;;
+        2) exit 1 ;;
+    esac
+    tr="$(oc get pipelinerun "$pr" -n "$1" \
+        -o jsonpath='{.status.childReferences[?(@.pipelineTaskName=="scan-gate")].name}')" || exit 1
+    [ -n "$tr" ] || { fail "PipelineRun $pr failed before scan-gate ran"; exit 1; }
+    # A gate decision is roxctl reporting violated enforced policies. An image
+    # pull failure, a timeout, a roxctl version mismatch or an unreachable
+    # Central also fail the task, but none of them prints this line.
+    gate="$(oc get taskrun "$tr" -n "$1" \
+        -o jsonpath='{.status.conditions[?(@.type=="Succeeded")].status}/{.status.podName}')" || exit 1
+    [ "${gate%%/*}" = "False" ] || { fail "scan-gate TaskRun $tr did not fail (${gate%%/*})"; exit 1; }
+    if ! logs="$(oc logs "${gate#*/}" -n "$1" --all-containers 2>&1)"; then
+        fail "cannot read scan-gate logs for TaskRun $tr (pod pruned?); the verdict is unknown"
+        exit 1
+    fi
+    # Match roxctl's own error line, not the echoed command line (which carries
+    # the image reference), and the policy this gate exists to enforce.
+    if ! grep -Eq '^ERROR:[[:space:]]+failed policies found: [0-9]+ polic' <<<"$logs"; then
+        fail "scan-gate TaskRun $tr failed without a policy verdict; read: oc logs ${gate#*/} -n $1 --all-containers"
+        exit 1
+    fi
+    if ! grep -Fq "$GATE_POLICY" <<<"$logs"; then
+        fail "scan-gate TaskRun $tr failed on a policy other than '$GATE_POLICY'"
+        exit 1
+    fi
+    skipped="$(oc get pipelinerun "$pr" -n "$1" -o jsonpath='{.status.skippedTasks[*].name}')" || exit 1
+    case " $skipped " in
+        *" emit-image "*) ;;
+        *) fail "emit-image was not skipped in PipelineRun $pr"; exit 1 ;;
+    esac
+    ok "scan-gate failed and emit-image was skipped (PipelineRun $pr)"
+}
+
 # Print a command that is shown for the reader but never executed
 # (for example, an expected failure that would abort under set -e).
 show() {

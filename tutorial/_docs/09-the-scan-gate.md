@@ -36,7 +36,7 @@ params:
   - name: central-endpoint        # StackRox Central host:port
   - name: central-token-secret    # default: stackrox-roxctl-token, key "token"
   - name: central-ca-configmap    # default: stackrox-central-ca, key "ca.pem"
-  - name: roxctl-image            # pinned by tag and digest
+  - name: roxctl-image            # Red Hat roxctl 5.0.2, pinned by digest
 ```
 
 The image is again `repo@digest`, built from the await task's `BUILT_REPO` and `BUILT_SHA` results. Central evaluates that exact image, and the later signature covers the same digest.
@@ -45,7 +45,7 @@ The API token comes from a Secret named `stackrox-roxctl-token` by default (key 
 
 roxctl verifies Central's TLS certificate against the CA in ConfigMap `stackrox-central-ca`, mounted into the step and named by `ROX_CA_CERT_FILE`. Central's certificate is issued by its own CA for `central.stackrox.svc`, the service name the pipeline uses, so verification needs no exception. There is no option to skip it.
 
-`roxctl-image` is pinned to StackRox 5.0.2 by digest, matching the Central version the survey pins. A client that is newer or older than its Central is a common source of confusing failures, so the match is deliberate.
+`roxctl-image` is Red Hat's roxctl 5.0.2 on UBI 9, pinned by digest, matching the Central version the survey pins. The step also compares `roxctl version` with 5.0.2 and fails before the check when they differ. A client that is newer or older than its Central is a common source of confusing failures, so the match is deliberate.
 
 ### The step
 

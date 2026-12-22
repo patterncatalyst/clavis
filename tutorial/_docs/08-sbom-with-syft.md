@@ -43,7 +43,7 @@ The pipeline calls `clavis-syft-sbom` right after `await-buildrun`, passing two 
 
 Two parameters name the image: a repository with no tag and no digest, and a `sha256:` digest. They stay separate because the next step needs to join them as `repo@digest`. A tag is mutable. If the SBOM were generated for `repo:abc123` and someone retagged that name between steps, the inventory would describe a different image than the one that gets gated and signed. Digest addressing removes that gap: the SBOM, the scan, and the signature all point at the same bytes.
 
-The three remaining parameters are defaults you rarely change. `syft-image` and `oras-image` are pinned by tag and by digest, so a moved tag upstream cannot change what runs in your pipeline. `plain-http` is the string `"false"` unless you are pointing at a non-TLS development registry. Tekton parameters are strings, which is why the boolean is quoted.
+The three remaining parameters are defaults you rarely change. `syft-image` and `oras-image` name UBI images built on the cluster from `clavis-gitops/tools/`, pinned by digest, so a rebuilt or replaced tag cannot change what runs in your pipeline. `plain-http` is the string `"false"` unless you are pointing at a non-TLS development registry. Tekton parameters are strings, which is why the boolean is quoted.
 
 ## How the Task works
 
@@ -71,7 +71,7 @@ The `dockerconfig` workspace carries registry credentials. It is `readOnly` beca
   env:
     - name: DOCKER_CONFIG
       value: $(workspaces.dockerconfig.path)
-  command: ["/syft"]
+  command: ["/usr/local/bin/syft"]
   args:
     - "registry:$(params.image-url)@$(params.image-digest)"
     - "--output"
