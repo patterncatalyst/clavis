@@ -22,7 +22,7 @@ iteration.
   `part_name` below, exactly), `description` (quote the whole value if it has a
   colon), optional `duration`. Layout is applied automatically; do not set it.
 - **Required chapter sections** (depth standard — READ
-  `lgtm-tutorial/references/chapter-template.md`):
+  the `lgtm-tutorial` skill's chapter template):
   Learning objectives → Diagram → Why this matters → concept / "How it works" →
   What you learned → For deeper coverage, then the italic *Verification status*
   footer. Write-now chapters meet the depth standard (walk the real code/manifest,
@@ -37,8 +37,8 @@ iteration.
   "seamless/leverage/robust/delve/in today's world", no meta-narration, no
   self-reference. Get to the point, show the code/manifest, state the trade-off.
 - **Confidentiality (PUBLIC repo):** no customer names, no program/project
-  codenames (no internal project names), and do NOT leak internal build
-  jargon into reader prose — never write "S4", "Band 2", "R-SHP", etc. Describe
+  codenames, and do NOT leak internal build
+  jargon into reader prose — never write plan step or risk labels. Describe
   the thing, not the plan's label for it.
 - **Honesty:** mark each claim CRC-provable vs needs-FIPS-cluster where relevant.
   Use a callout for deferred/needs-cluster material.
@@ -100,7 +100,7 @@ needs-a-cluster, and (for 17) a pointer to the future `../demo/` scripts. Use:
 
 ## Figures (`assets/diagrams/<name>.svg` + `<name>.excalidraw`)
 
-Generated with `lgtm-jekyll/scripts/generate_diagram.py`
+Generated with the `lgtm-jekyll` skill's `generate_diagram.py`
 (spec: bands/nodes/edges/notes; `emit()` writes both files). Set
 `generate_diagram.OUT = "assets/diagrams"`. Required set:
 

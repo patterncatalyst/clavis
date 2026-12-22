@@ -2,7 +2,7 @@
 title: "Signing design"
 order: 10
 part: Supply-chain integrity
-description: "Design signing so that a failed scan gate can never produce a signature: key-based cosign through Tekton Chains, no transparency log, and a late emit task that controls what Chains sees."
+description: "Design signing so the pipeline never signs an image that failed its scan gate, and so a verifier can tell a gated image from one that is only signed: key-based cosign through Tekton Chains, no transparency log, a late emit task, and a provenance check."
 duration: 40 minutes
 ---
 
@@ -35,21 +35,22 @@ clavis signs with a cosign key pair, driven by Tekton Chains. Three choices foll
 
 **No Fulcio.** Follows from the first choice. There are no certificates, only a key.
 
-Chains stores signatures and attestations next to the image in the OCI registry, in the same referrer-adjacent way the SBOM was attached in the [SBOM chapter]({{ '/docs/08-sbom-with-syft/' | relative_url }}). The signing configuration is applied from the GitOps repository and is not written yet. The design it must implement has three settings:
+Chains stores signatures and attestations next to the image in the OCI registry, in the same referrer-adjacent way the SBOM was attached in the [SBOM chapter]({{ '/docs/08-sbom-with-syft/' | relative_url }}). The signing configuration is applied from the GitOps repository, in `infrastructure/tektonconfig-chains.yaml`. These are the settings that matter, as they appear in the `chains-config` ConfigMap:
 
 ```yaml
-# chains-config ConfigMap, openshift-pipelines namespace (shape, not yet applied)
 data:
-  artifacts.oci.storage: "oci"        # signatures and attestations go to the registry
-  artifacts.oci.signer: "x509"        # key-based cosign signer, no Fulcio
-  transparency.enabled: "false"       # no Rekor upload
+  artifacts.oci.storage: "oci"            # image signatures go to the registry
+  artifacts.oci.signer: "x509"            # key-based cosign signer, no Fulcio
+  artifacts.pipelinerun.storage: "oci"    # PipelineRun provenance goes to the registry
+  artifacts.taskrun.storage: ""           # no TaskRun attestations
+  transparency.enabled: "false"           # no Rekor upload
 ```
 
-The private key is a Secret in the same `openshift-pipelines` namespace as the Chains controller, because Chains signs from there and nowhere else. Pipeline namespaces never hold it, so a compromised build pod cannot read it. The public half is the part other components receive: the admission policy that decides what may run uses it to verify signatures. `transparency.enabled=false` matters because Chains would otherwise attempt an upload to a log the gap cannot reach.
+The private key is a Secret in the same `openshift-pipelines` namespace as the Chains controller, because Chains signs from there and nowhere else. Pipeline namespaces never hold it, so a compromised build pod cannot read it, although, as the section on what a signature proves shows, it does not need to. `cosign generate-key-pair` stores the key's password in the same Secret, so anyone who can read Secrets in that namespace, or read etcd, holds the key; encrypt etcd, or use a KMS-backed signer, in production. The public half is the part other components receive: the admission policy that decides what may run uses it to verify signatures. `transparency.enabled=false` matters because Chains would otherwise attempt an upload to a log the gap cannot reach.
 
 ## How Chains finds the image to sign
 
-Chains does not watch registries. It watches completed TaskRuns and looks at their results. To decide that a result is an image worth signing, it uses type hinting: a result whose name ends with `IMAGE_URL` is read as an image repository, and one ending with `IMAGE_DIGEST` is read as its digest. When a single TaskRun has both, Chains signs `url@digest`.
+Chains does not watch registries. It watches completed TaskRuns and PipelineRuns and looks at their results. To decide that a result is an image worth signing, it uses type hinting: a result whose name ends with `IMAGE_URL` is read as an image repository, and one ending with `IMAGE_DIGEST` is read as its digest. When a single TaskRun has both, Chains signs `url@digest`.
 
 The matching is a suffix test and never an equality test. That detail is the whole story. Any result named `X_IMAGE_URL` is also picked up.
 
@@ -106,27 +107,37 @@ The task does no work on the image. Its job is to republish the reference under 
   runAfter: [scan-gate]
 ```
 
-Because Tekton skips a task whose predecessor failed, a failed gate means `emit-image` never executes, never produces `IMAGE_*` results, and Chains has nothing to sign. The safety property is structural. It does not rely on a conditional that someone could edit away or on Chains being told "skip this one". The only way to get a signature is to pass the gate.
+Because Tekton skips a task whose predecessor failed, a failed gate means `emit-image` never executes, never produces `IMAGE_*` results, and Chains has nothing to sign. The safety property is structural. It does not rely on a conditional that someone could edit away or on Chains being told "skip this one". This pipeline cannot produce a signature for an image that failed its gate. That is a property of the pipeline, not of the key: the next section shows what it does not cover.
 
 The digest check is a small second guard. The value is validated against `sha256:` plus 64 hex characters before it is written, so a malformed or empty digest cannot be emitted as a signable reference. Parameters are passed as environment variables, as in the gate task, so their content is never interpreted as shell.
 
 The pipeline also exposes `IMAGE_URL` and `IMAGE_DIGEST` as pipeline-level results, sourced from `emit-image`, which are present only if every task, gate included, succeeded.
 
+## What a signature proves
+
+Chains signs the image named in the results of any TaskRun or PipelineRun on the cluster. Running `clavis-emit-image` on its own, with a digest that never went through the gate, produces a signature that `cosign verify --key` accepts. Turning off TaskRun attestations does not change that: Chains still signs the image from a bare TaskRun and only skips the provenance. So a valid signature means "some run on this cluster named this image". Anyone allowed to create a TaskRun can get the key to sign an image they choose.
+
+The provenance is what tells a gated image apart. Chains writes a SLSA provenance attestation for each PipelineRun, signed with the same key, recording the pipeline name and the status of every task in it. A verifier checks that one attestation on the image comes from a `clavis-java-build` run in which `syft-sbom`, `scan-gate` and `emit-image` succeeded, with the image's digest as the subject. `infrastructure/verify-signing.sh` in the GitOps repository does exactly that, and it fails on the image signed by the bare TaskRun even though that image's signature verifies.
+
+Two limits remain. The provenance records the pipeline's name but not its namespace, so a look-alike pipeline with the same name and task names in another namespace would pass; limit who may create Pipelines, Tasks and PipelineRuns. And a deploy-time admission check that verifies only signatures has the same blind spot, so admission has to check the provenance too.
+
 ## Fragile bits
 
 - The design depends on Chains' suffix matching behaving as described. If a future Chains release changes type hinting, the naming guard needs revisiting. A test that runs a failing gate and confirms no signature appears is the check that matters.
 - Any new task that someone adds with a result ending in `IMAGE_URL` or `IMAGE_DIGEST` before the gate reopens the hole. Result naming is part of the security contract here.
+- A verifier that checks only the signature accepts images signed through any run on the cluster. Check the provenance.
 - Key-based signing without a transparency log means verification trusts your key handling. Plan for rotation before you need it.
 
 ## What is provable where
 
-The result naming and task ordering are readable in the YAML and can be checked statically. That Chains signs on `IMAGE_*`, that it does not sign on `BUILT_*`, and that a failed gate leaves no signature are all runtime behaviours. They need Chains running on a cluster, and have not been observed yet.
+The result naming and task ordering are readable in the YAML and can be checked statically. On OpenShift Local, Chains signed an image named by `IMAGE_URL` and `IMAGE_DIGEST` results, signed it from a bare TaskRun as well as from a PipelineRun, and wrote PipelineRun provenance in the shape the provenance check reads. That a failed gate leaves no signature from the full pipeline needs the scan gate, and so the vulnerability scanner, running on the cluster; it has not been observed yet.
 
 ## What you learned
 
 - Chains signs by suffix-matching result names, so naming is a control.
 - The await task emits `BUILT_REPO` and `BUILT_SHA`, which Chains ignores. Only the post-gate `emit-image` emits `IMAGE_URL` and `IMAGE_DIGEST`.
-- A failed gate prevents `emit-image` from running, so no signature exists for an image that failed.
+- A failed gate prevents `emit-image` from running, so this pipeline never signs an image that failed.
+- Chains signs whatever any run names, so the signature alone does not prove the gate ran; the signed provenance does.
 - Key-based cosign with no Rekor and no Fulcio is what works in the air gap, at the cost of owning the key.
 
 The last chapter in this part takes on a different kind of claim: which of these properties you can show on a laptop-class cluster, and which need FIPS hardware.
@@ -139,4 +150,4 @@ The last chapter in this part takes on a different kind of claim: which of these
 
 ---
 
-*Verification status: <span class="status status--unverified">unverified</span>. The task and pipeline definitions are authored and parse, but Chains has not run against them. The first thing to confirm on a cluster is the negative case: run a pipeline whose gate fails and check that no signature is stored for that digest.*
+*Verification status: <span class="status status--unverified">unverified</span>. Chains signing, the bare-TaskRun signature and the provenance shape were observed on OpenShift Local. Still to run: the full pipeline with a failing gate, checking that no signature is stored for that digest.*

@@ -37,7 +37,7 @@ The files are in [clavis-python](https://github.com/patterncatalyst/clavis-pytho
 | Build tools (maturin, setuptools, hatchling, uv) | same mirror | hash-pinned in `build-inputs/*.txt` |
 | Rust crates for `cryptography` | internal crate mirror | `build-inputs/cargo-config.airgap.toml` |
 
-Base images need no change to the `Containerfile`. Digest references are location-independent, so a `registries.conf` mirror entry redirects pulls of `registry.access.redhat.com/...@sha256:...` to the internal registry, and the digest still has to match. The registry can lie about where an image comes from, but not about what it contains.
+Base images need no change to the `Containerfile`. Digest references are location-independent, so a `registries.conf` mirror entry redirects pulls of `registry.access.redhat.com/...@sha256:...` to the internal registry, and the digest still has to match. The registry can lie about where an image comes from, but not about what it contains. The node's mirror settings cover the images the cluster runs. The build strategy pulls its base images from inside the build pod, so the step needs its own `registries.conf` with the same mirror entry; no build has run on a cluster yet.
 
 ## How the code works
 
@@ -122,19 +122,22 @@ The directory holds `uv-bootstrap.txt`, `build-requirements.txt`, `cargo-config.
 
 ### The Shipwright side
 
-`shipwright/clusterbuildstrategy-buildah-airgap.yaml` defines the strategy `buildah-airgap`. It is similar to the Java strategy from the Java lane, with the air-gap switches added as parameters: `airgap` (default `"1"`) and `uv-find-links` (no default, so a build that omits it fails instead of guessing). The script passes them straight through:
+`shipwright/clusterbuildstrategy-buildah-airgap.yaml` defines the strategy `buildah-airgap`. It is similar to the Java strategy from the Java lane, with the air-gap switches added as parameters: `airgap` (default `"1"`) and `uv-find-links` (no default, so a build that omits it fails instead of guessing). The parameters reach the script as environment variables, never spliced into the script text, and the build itself is the last line of the base-image gate:
 
 ```bash
-buildah --storage-driver="$(params.storage-driver)" build \
-  --format oci \
-  --file "$(params.shp-source-context)/$(params.dockerfile)" \
-  --build-arg "AIRGAP=$(params.airgap)" \
-  --build-arg "UV_FIND_LINKS=$(params.uv-find-links)" \
-  --tag "$(params.shp-output-image)" \
-  "$(params.shp-source-context)"
+b build --pull=never --signature-policy "$policy_dir/clavis-build-policy.json" \
+  --format oci --file "$CONTAINERFILE" \
+  --build-arg "AIRGAP=$AIRGAP" --build-arg "UV_FIND_LINKS=$UV_FIND_LINKS" \
+  --tag "$OUTPUT_TAG" "$CONTEXT"
 ```
 
+`b` wraps `buildah --storage-driver=...`. The build args only switch the `Containerfile` into air-gap mode; `--no-index` and `--require-hashes` are enforced by the `Containerfile`'s own `RUN` lines. A contributor who removes them can still reach only the internal mirror, because the namespace's egress policy blocks everything else.
+
 This strategy lets Shipwright manage the push. It pushes to `oci:$(params.shp-output-directory)`, an OCI layout directory, and Shipwright then pushes that layout and reports the digest in `.status.output.digest`. The `Build` in `shipwright/build.yaml` uses internal placeholder hosts for the Git source, registry output, and `uv-find-links` value; replace them with real internal names. The strategy's own buildah image is pinned by digest and carries a comment to mirror it internally, since the strategy image is itself an input.
+
+The strategy also decides which base images a build may use, and it lets buildah enforce that rather than parsing the `Containerfile` itself. The `Build` lists `approved-base-images`: registry references pinned by digest. The step checks that its storage starts empty, pulls exactly those images, then runs `buildah build --pull=never` with a signature policy that rejects every transport. buildah resolves `FROM`, `COPY --from`, `RUN --mount from=` and stage names with its own parser and finds only the approved images in storage. A `FROM` naming anything else fails as "image not known", a `COPY --from` or mount source fails as "no stage or image found", and a base read from a file in the source tree (`oci-archive:`, `dir:`) is "rejected by policy". An earlier version parsed the `Containerfile` in shell to find image references, and review found several inputs that it and buildah read differently, such as a comment line ending in a backslash, so the check moved into buildah. `tests/test_base_gate.sh` runs the same block in the strategy's pinned buildah image against approved and rejected `Containerfile` shapes.
+
+The list is trusted because the build cannot change it. The build never applies its own `Build`: `shipwright/build.yaml` takes effect when someone with rights in the high-side namespace applies it, so review of that file is the control. A `BuildRun` can normally override a `Build`'s parameters, env, source and output, which would let anyone allowed to start a build approve their own base. Admission policies in the GitOps repository deny those overrides in the high-side namespace and require high-side `Build`s to use this strategy. The Java lane's strategy has no such gate; it builds on the connected side.
 
 The Tekton pipeline in `tekton/` has the same five-task shape as the Java lane. Its README notes one air-gap addition: the scan gate runs against Scanner V4's vulnerability database as uploaded offline, so a result is only as current as the last upload, and the upload date should be recorded next to each gate result.
 

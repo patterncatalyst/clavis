@@ -33,6 +33,6 @@ diagrams change.
 ## Status
 
 Built (r00.0), 32 slides with speaker notes on every slide. The demo it closes
-with has not been run live yet (needs CRC 5), so the deck frames the walkthrough
+with has not been run live end to end yet, so the deck frames the walkthrough
 as the run to perform, not as measured results. Timings in the presenter guide
 are estimates until the first live run.

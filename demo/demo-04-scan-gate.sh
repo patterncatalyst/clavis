@@ -7,8 +7,8 @@
 #
 # Proves: CRC-provable. Both blocks are policy behavior, not
 #   cluster FIPS mode.
-# Status: not yet run end to end. Needs CRC 5, which is not yet
-#   stood up. Read it without a cluster with --explain.
+# Status: not yet run end to end on OpenShift Local. Read it without a
+#   cluster with --explain.
 #
 # Run: ./demo-04-scan-gate.sh [--explain]
 # ============================================================
@@ -30,7 +30,7 @@ step 1 "Confirm Central has an enforced build-stage policy"
 info "roxctl image check exits 0 when no enforced build-stage policy exists, so an empty Central passes everything."
 info "Check this first; it is the failure mode that looks like success."
 info "Confirm an enforced build-stage policy exists before trusting the gate. A scripted check against the Central policies API (or roxctl policy export, if your roxctl version has it) is preferable to a console step."
-info "That live assertion is wired during the CRC 5 bring-up and is not yet exercised here."
+info "That live assertion is wired during the first end-to-end run and is not yet exercised here."
 PROVES "intent: the gate is armed before it is trusted. Not asserted by this script yet"
 
 step 2 "Scan an image with a fixable CVE"

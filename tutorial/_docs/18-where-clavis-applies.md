@@ -58,7 +58,7 @@ That is why the clavis repositories look the way they do.
 | Inputs cross a trust boundary | Trusting whatever arrives | Verified transfer gate: checksum and signature on ingest | 7 |
 | Crypto must be validated, not bundled | Prebuilt wheels with vendored OpenSSL | Compile against the system OpenSSL in the build stage | 6, 11 |
 | A scanner finding must stop delivery | Advisory scanning | Scan gate runs before the artifact is declared | 9 |
-| Evidence must match what shipped | Signing everything the build produced | Emit the image reference only after the gate, so Chains signs only passed images | 10 |
+| Evidence must match what shipped | Signing everything the build produced | Emit the image reference only after the gate, so this pipeline signs only passed images, and verifiers check the signed provenance | 10 |
 | The partner pulls by what was approved | Mutable tags | Deliver by digest through a GitOps commit | 15 |
 | Running state drifts from approved state | One-time scan at build | Continuous re-scan of the running digest closes the loop | 14 |
 
