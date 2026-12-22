@@ -3,8 +3,8 @@
 # Runs the six demo-control scripts in order with section banners and
 # Enter-to-continue waits.
 #
-# Status: not yet run end to end. The cluster steps need OpenShift Local
-# (CRC 5), which is not yet stood up. Use --explain to read the whole
+# Status: not yet run end to end. The cluster steps need OpenShift Local.
+# Use --explain to read the whole
 # walkthrough without a cluster.
 #
 # Usage:

@@ -8,7 +8,7 @@
 **Demo count:** 1 walkthrough demo, 6 steps, run at the end of the talk.
 **Repo:** github.com/patterncatalyst/clavis
 
-> **Status note:** nothing in this guide has been run live yet. OpenShift Local (CRC 5) is not stood up, so every timing here is an estimate. The first real run will finalize the timings, the slide ranges, and the wait-time filler in each step.
+> **Status note:** nothing in this guide has been run live end to end yet, so every timing here is an estimate. The first real run will finalize the timings, the slide ranges, and the wait-time filler in each step.
 
 ---
 
@@ -16,7 +16,7 @@
 
 ### Day-before checklist
 
-- [ ] CRC 5 is up and sized for the demo (`crc config view`, then `crc status`); confirm CPU, memory, and disk are the sizes the tutorial's bootstrap chapter calls for, and that the `crc-admin` context works
+- [ ] OpenShift Local is up and sized for the demo (`crc config view`, then `crc status`); confirm CPU, memory, and disk are the sizes the tutorial's bootstrap chapter calls for, and that the `crc-admin` context works
 - [ ] Operators installed at their pinned versions (Pipelines, Shipwright, Chains, ACS/StackRox, GitOps, Rollouts, observability); `oc get csv -A` shows every one as Succeeded
 - [ ] Offline StackRox vulnerability database loaded; confirm the scanner reports a database timestamp and does not try to reach the network
 - [ ] Cosign key pair present and the `stackrox-roxctl-token` Secret exists in the expected namespace (`oc get secret -n <ns>`); check names only, never print values

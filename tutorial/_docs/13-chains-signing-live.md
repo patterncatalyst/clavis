@@ -17,6 +17,6 @@ description: "Sign built images with Tekton Chains and a key-based cosign signer
 
 <div class="callout">
   <p class="callout__title">Not yet written - needs a live cluster</p>
-  <p>This chapter covers delivery that runs on OpenShift Local (CRC 5), which is not yet stood up. The build and signing chapters it depends on are complete; this one ships once the cluster run is captured. The design behind it is in <a href="{{ '/docs/10-signing-design/' | relative_url }}">the signing design chapter</a>.</p>
+  <p>This chapter covers delivery on OpenShift Local. Chains is configured and signing on OpenShift Local 4.22; the signed run of the whole gated pipeline waits on StackRox, and the chapter ships once that run is captured. The design behind it is in <a href="{{ '/docs/10-signing-design/' | relative_url }}">the signing design chapter</a>.</p>
 </div>
 

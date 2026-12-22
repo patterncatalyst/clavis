@@ -9,7 +9,7 @@ This chapter is the map of the end-to-end run: which step proves what, and where
 
 <div class="callout">
   <p class="callout__title">Not yet run - needs a live cluster</p>
-  <p>The walkthrough runs on OpenShift Local (CRC 5), which is not yet stood up. The build and signing chapters it depends on are complete; the demo pages describe each step but nothing in them has been run end to end yet. They are updated once the cluster run is captured.</p>
+  <p>The walkthrough runs on OpenShift Local. The cluster is up, with the operators and Chains signing in place, but the walkthrough has not been run end to end yet. The demo pages describe each step and are updated once that run is captured.</p>
 </div>
 
 ## The loop, step by step

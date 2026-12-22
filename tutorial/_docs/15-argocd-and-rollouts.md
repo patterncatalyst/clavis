@@ -15,6 +15,6 @@ description: "Deliver signed images through Argo CD and promote them with an Arg
 
 <div class="callout">
   <p class="callout__title">Not yet written - needs a live cluster</p>
-  <p>This chapter covers delivery that runs on OpenShift Local (CRC 5), which is not yet stood up. The build and signing chapters it depends on are complete; this one ships once the cluster run is captured.</p>
+  <p>This chapter covers delivery on OpenShift Local. The cluster is up, but this part of the delivery layer has not been run yet; the chapter ships once that run is captured.</p>
 </div>
 

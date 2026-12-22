@@ -3,7 +3,7 @@
 # clavis demo: shared helpers, sourced by the step scripts.
 #
 # Status: nothing here has been run end to end. The cluster
-# steps need OpenShift Local (CRC 5), which is not yet stood up.
+# steps need OpenShift Local.
 # ============================================================
 
 # Guard against re-sourcing.
@@ -117,15 +117,15 @@ require_crc() {
         return 0
     fi
     if ! command -v oc >/dev/null 2>&1; then
-        fail "oc is not installed. This step needs OpenShift Local (CRC 5), which is not yet stood up."
+        fail "oc is not installed. This step needs OpenShift Local."
         info "Read the walkthrough without a cluster: $0 --explain"
         exit 1
     fi
     if ! oc whoami >/dev/null 2>&1; then
         if ! command -v crc >/dev/null 2>&1; then
-            fail "No cluster reachable and crc is not installed. This step needs OpenShift Local (CRC 5), which is not yet stood up."
+            fail "No cluster reachable and crc is not installed. This step needs OpenShift Local."
         else
-            fail "No cluster reachable. This step needs OpenShift Local (CRC 5); run demo-01-bootstrap.sh first."
+            fail "No cluster reachable. This step needs OpenShift Local; run demo-01-bootstrap.sh first."
         fi
         info "Read the walkthrough without a cluster: $0 --explain"
         exit 1
@@ -135,5 +135,5 @@ require_crc() {
 
 # Print the honest-status header every script shows.
 status_note() {
-    warn "Not yet run end to end. The cluster steps need CRC 5, which is not yet stood up."
+    warn "Not yet run end to end on OpenShift Local."
 }

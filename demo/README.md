@@ -7,8 +7,8 @@ so the demo narrative stays out of the build and delivery code.
 
 ## Status
 
-Nothing here has been run end to end. The cluster steps need OpenShift Local
-(CRC 5), which is not yet stood up. Without a cluster, each script stops at
+Nothing here has been run end to end. The cluster steps need OpenShift Local.
+Without a reachable cluster, each script stops at
 `require_crc` with a clear message. Run any script or the driver with
 `--explain` to read the full narration and the exact commands without
 executing anything.

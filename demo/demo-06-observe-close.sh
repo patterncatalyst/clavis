@@ -9,8 +9,8 @@
 #   and the static "image bundles no crypto" check. The FIPS
 #   module and Java TLS 1.3 under FIPS need a FIPS cluster:
 #   CRC cannot run in cluster FIPS mode (no fips: true).
-# Status: not yet run end to end. Needs CRC 5, which is not yet
-#   stood up. Read it without a cluster with --explain.
+# Status: not yet run end to end on OpenShift Local. Read it without a
+#   cluster with --explain.
 #
 # Run: ./demo-06-observe-close.sh [--explain]
 # ============================================================

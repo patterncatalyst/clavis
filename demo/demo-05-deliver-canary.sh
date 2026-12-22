@@ -5,8 +5,8 @@
 # Argo Rollouts runs a canary, then promotes and rolls back.
 #
 # Proves: CRC-provable. Digest-pinned sync and canary behavior.
-# Status: not yet run end to end. Needs CRC 5, which is not yet
-#   stood up. Read it without a cluster with --explain.
+# Status: not yet run end to end on OpenShift Local. Read it without a
+#   cluster with --explain.
 #
 # Run: ./demo-05-deliver-canary.sh [--explain]
 # ============================================================

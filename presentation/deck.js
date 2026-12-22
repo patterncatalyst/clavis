@@ -93,7 +93,7 @@ divider("02", "Foundations", "The survey of versions and pins every later chapte
     { code: "Pipelines and Shipwright", name: "Tekton, Chains, shp 0.20.0", purpose: "Operator channels pinned in the survey on a live cluster; tkn 0.31.1, opc 1.11.0." },
     { code: "GitOps and Rollouts", name: "Argo CD, Argo Rollouts", purpose: "argocd CLI 3.6.7; operator channels pinned in the survey." },
     { code: "Syft", name: "SBOM generator", purpose: "Pinned in the survey." },
-    { code: "Platform", name: "CRC 2.65.0, OpenShift 5.0.0", purpose: "Single-node cluster for the walkthrough." },
+    { code: "Platform", name: "CRC 2.65.0, OpenShift 5.0.0 (run on 4.22 so far)", purpose: "Single-node cluster for the walkthrough." },
   ], { colW: [3.2, 3.4, 5.49] });
   addNotes(s, "These are the actual pins from the survey files in each build repository, recorded on 2026-12-16. The base images are UBI 10.3, with Python 3.14 on the minimal runtime and Red Hat build of OpenJDK 25 on the builder and runtime pair. The scanner is upstream StackRox 5.0.2, with Scanner V4 as the only scanner. Shipwright and its CLI are at 0.20.0. A few entries are deliberately open: the roxctl version must match Central, and the operator channels are only visible from a running cluster, so they are marked as pinned in the survey once confirmed. We do not guess a number we have not verified. Each lane builds in a fuller UBI image and runs in a smaller one.");
 }
@@ -143,7 +143,7 @@ divider("05", "Supply-chain integrity", "SBOMs, the scan gate, signing design, a
 {
   const s = S();
   addDiagramSlide(s, "INTEGRITY · SIGNING", "Emit after the gate, then sign", "emit-after-gate-chains",
-    "Key-based cosign, transparency.enabled=false (no Rekor, no Fulcio); Chains signs only the gated digest.");
+    "Key-based cosign, transparency.enabled=false (no Rekor, no Fulcio); this pipeline signs only the gated digest, and verifiers check its provenance.");
   addNotes(s, "Tekton Chains signs what the pipeline emits. If the image were emitted before the scan gate, an ungated digest would be signed and the signature would look like approval. Emitting only after the gate means every digest this pipeline signs has already passed. Chains would sign an image named by any other run on the cluster too, so verifiers also check the signed provenance: it names the pipeline and shows the gate task succeeded. We sign with a key we hold, with transparency disabled, because keyless signing needs Fulcio and Rekor and both need network reach that an air gap does not have. The public half of the key is what admission policy uses. The trade-off is that we own key custody and rotation.");
 }
 

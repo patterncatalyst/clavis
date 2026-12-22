@@ -1,6 +1,6 @@
 # Demo Prerequisites
 
-The clavis walkthrough runs on one OpenShift Local (CRC 5) node. It has not
+The clavis walkthrough runs on one OpenShift Local node. It has not
 been run end to end yet; this page lists what the run needs.
 
 ## Host

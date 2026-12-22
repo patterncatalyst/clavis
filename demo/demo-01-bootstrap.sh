@@ -7,8 +7,8 @@
 #
 # Proves: CRC-provable. The cluster comes up, each operator
 #   reaches Succeeded from a pinned version, and the Secrets exist.
-# Status: not yet run end to end. Needs CRC 5, which is not yet
-#   stood up. Read it without a cluster with --explain.
+# Status: not yet run end to end on OpenShift Local. Read it without a
+#   cluster with --explain.
 #
 # Run: ./demo-01-bootstrap.sh [--explain]
 # ============================================================
@@ -34,7 +34,7 @@ if [ "$EXPLAIN" = "1" ]; then
     show "crc start"
 else
     if ! command -v crc >/dev/null 2>&1; then
-        fail "crc is not installed. This step needs OpenShift Local (CRC 5), which is not yet stood up."
+        fail "crc is not installed. This step needs OpenShift Local."
         exit 1
     fi
     run crc config set cpus 12
@@ -44,12 +44,12 @@ else
     eval "$(crc oc-env)"
 fi
 require_crc
-PROVES "intent: one node sized for the whole stack. Whether it holds the full load is measured during the CRC 5 bring-up; not yet exercised"
+PROVES "intent: one node sized for the whole stack. Whether it holds the full load is measured during the first end-to-end run; not yet exercised"
 pause "Press Enter to install the operators"
 
 step 2 "Install the pinned operators, one at a time"
 info "Intended approach: pin each operator with a startingCSV and Manual approval, then approve only the named InstallPlan."
-info "The approve-and-assert-Succeeded step is completed during the CRC 5 bring-up and is not yet exercised here."
+info "The approve-and-assert-Succeeded step is completed during the first end-to-end run and is not yet exercised here."
 info "Operators: OpenShift Pipelines (Tekton, Chains), Shipwright Builds, Red Hat Advanced Cluster Security (StackRox), OpenShift GitOps (Argo CD), Argo Rollouts."
 info "Pinned versions are listed in DEMO-PREREQUISITES.md."
 run oc apply -k "$CLAVIS_HOME/clavis-gitops/operators"

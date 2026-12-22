@@ -13,11 +13,11 @@ next_url: "/demos/demo-03-airgap-python/"
 next_title: "Demo 03: Air-gap transfer and Python build"
 ---
 
-The connected lane builds clavis-java from UBI, gates it, and signs only the image that passed. This step shows the signature and the SBOM attestation on that digest.
+The connected lane builds clavis-java from UBI, gates it, and signs the image only after it passes. This step shows the signature and the SBOM attestation on that digest.
 
 <div class="callout">
   <p class="callout__title">Not yet run, needs a live cluster</p>
-  <p>This step runs on OpenShift Local (CRC 5), which is not yet stood up. The script and narration are written and reviewed; the captured output lands once the cluster is up. The commands below have not been run end to end yet.</p>
+  <p>This step runs on OpenShift Local. The script and narration are written and reviewed, but the commands below have not been run end to end yet; the captured output lands once they have.</p>
 </div>
 
 ## What the script does

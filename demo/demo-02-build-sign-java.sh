@@ -6,8 +6,8 @@
 #
 # Proves: CRC-provable. The pipeline order, the digest handoff,
 #   the Chains signature, and the SBOM referrer.
-# Status: not yet run end to end. Needs CRC 5, which is not yet
-#   stood up. Read it without a cluster with --explain.
+# Status: not yet run end to end on OpenShift Local. Read it without a
+#   cluster with --explain.
 #
 # Run: ./demo-02-build-sign-java.sh [--explain]
 # ============================================================

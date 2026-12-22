@@ -2,7 +2,7 @@
 title: "Demo 01: Bring up the cluster"
 demo_number: "01"
 status: "CRC-provable"
-runtime: "OpenShift Local (CRC 5) / pinned operators"
+runtime: "OpenShift Local / pinned operators"
 time: "~25 min"
 demo_script: "demo-01-bootstrap.sh"
 run_command: "./demo-01-bootstrap.sh"
@@ -15,7 +15,7 @@ Every later step needs the same base: a running cluster, pinned operators, a reg
 
 <div class="callout">
   <p class="callout__title">Not yet run, needs a live cluster</p>
-  <p>This step runs on OpenShift Local (CRC 5), which is not yet stood up. The script and narration are written and reviewed; the captured output lands once the cluster is up. The commands below have not been run end to end yet.</p>
+  <p>This step runs on OpenShift Local. The script and narration are written and reviewed, but the commands below have not been run end to end yet; the captured output lands once they have.</p>
 </div>
 
 ## What the script does

@@ -15,6 +15,6 @@ description: "Bring up OpenShift Local and install the pinned operators the pipe
 
 <div class="callout">
   <p class="callout__title">Not yet written - needs a live cluster</p>
-  <p>This chapter covers delivery that runs on OpenShift Local (CRC 5), which is not yet stood up. The build and signing chapters it depends on are complete; this one ships once the cluster run is captured.</p>
+  <p>This chapter covers delivery on OpenShift Local. The pinned operators and the high-side infrastructure are installed and checked on OpenShift Local 4.22; the chapter ships once the full bootstrap run is captured.</p>
 </div>
 
