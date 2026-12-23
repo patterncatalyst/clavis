@@ -101,8 +101,20 @@ E. Concept trims 15-19, Demos fold-in, then the deck.
 
 | Slice | State |
 |---|---|
-| A | not started |
-| B | not started |
+| A | done, committed locally (f5b0af3, 68bb053); review fixes pending commit |
+| B | in progress: fresh CRC 4.22.14 (2026-12-23); operators, infrastructure and StackRox steps 1-5 captured |
 | C | not started |
 | D | not started |
 | E | not started |
+
+## Live-site link breakage (main, r00.0)
+
+Reported 2026-12-23 from the published site. Root cause: links written as
+`{% raw %}{{ '/docs/...' | relative_url }}{% endraw %}`. `raw` stops Liquid,
+so the literal tag reaches kramdown: in prose it shows as `[text]({{ ...`, and
+in a table its `|` also splits the cell. The branch's `check_links.py` run
+against a build of origin/main reports 60 problems (39 unrendered links on
+00-outline, 01, 02 and 03; 9 bare-number link texts on the examples index;
+12 link texts naming a chapter number or an old title). The same checker on
+the branch build: 42 pages, 0 broken, and CI runs it on every PR. The live
+site is fixed when the r01 branch merges; nothing on main changes before then.
