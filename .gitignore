@@ -12,6 +12,7 @@ tmp/
 out/
 # Jekyll (tutorial site)
 tutorial/_site/
+tutorial/_ci/
 tutorial/.jekyll-cache/
 tutorial/.jekyll-metadata
 tutorial/vendor/

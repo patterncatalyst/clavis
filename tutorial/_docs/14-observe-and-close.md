@@ -1,8 +1,12 @@
 ---
-title: "Observability on the cluster"
-order: 16
-part: Delivery on the cluster
+title: "Observe and close the loop"
 description: "Send traces and metrics from both services to an in-cluster collector and view them in Grafana."
+order: 14
+part: "Delivery on the cluster"
+label: "Module"
+kind: module
+permalink: /docs/observe-and-close/
+status: in-progress
 ---
 
 ## Planned scope
@@ -18,4 +22,3 @@ description: "Send traces and metrics from both services to an in-cluster collec
   <p class="callout__title">Not yet written - needs a live cluster</p>
   <p>This chapter covers delivery on OpenShift Local. The cluster is up, but this part of the delivery layer has not been run yet; the chapter ships once that run is captured.</p>
 </div>
-

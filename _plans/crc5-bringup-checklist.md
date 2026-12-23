@@ -19,10 +19,9 @@ fixed before merge.
 - **crc config needs stop** (devops 12): `crc config set cpus/memory/disk-size`
   on a running VM needs `crc stop` first; the PRESENTER-GUIDE assumes CRC is
   already running. Reconcile.
-- **tkn workspaces** (devops 4): `tkn pipeline start clavis-python` supplies no
-  workspaces; `clavis-python/tekton/pipeline.yaml` requires `sbom` and optional
-  `registry-auth`. Add `--workspace`. Create/define `sbom-pvc.yaml` and the
-  `clavis-registry-auth` Secret (referenced in demo-02 but created nowhere).
+- **tkn workspaces** (devops 4): DONE 2026-12-22. demo-03 binds `sbom`
+  (`clavis-python/tekton/sbom-pvc.yaml`) and `registry-auth`;
+  `clavis-registry-auth` comes from clavis-gitops `infrastructure/registry-auth.sh`.
 - **In-cluster registry hostname** (devops 8): `cosign verify` / `oras discover`
   run on the workstation against `image-registry.openshift-image-registry.svc:5000`,
   which does not resolve off-cluster. Use the registry route with `oc registry
@@ -56,7 +55,9 @@ fixed before merge.
   re-run; use `oc get project X || oc new-project X`.
 
 ## Verify on first run
-- `tkn ... --showlog` exit-code propagation; add `--exit-with-pipelinerun-error`.
+- `tkn ... --showlog` exit-code propagation: DONE 2026-12-22. tkn 0.31.1 has no
+  `--exit-with-pipelinerun-error`; demos label each run and read its status
+  (`expect_run_succeeded`, `expect_gate_failure` in demo/lib.sh).
 - Pinned-SHA enforcement for `CLAVIS_*_SHA` (regex guard), and pinning the
   sibling-repo checkouts before verify/apply (both lanes clone default branch).
 - Finalize demo timings (pages vs PRESENTER-GUIDE 19-min budget) once measured.

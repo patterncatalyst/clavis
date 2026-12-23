@@ -45,12 +45,18 @@ run oc rsync bundle/ "deploy/pypi-mirror:/data" -n "$CLAVIS_NS_HIGH"
 step 3 "Build on the high side with no network"
 info "AIRGAP=1 uses --no-index --find-links against the internal mirror, with --require-hashes."
 run oc apply -k "$CLAVIS_HOME/clavis-python/shipwright" -n "$CLAVIS_NS_HIGH"
-run oc apply -k "$CLAVIS_HOME/clavis-python/tekton" -n "$CLAVIS_NS_HIGH"
+apply_with_tool_images "$CLAVIS_HOME/clavis-python/tekton" -n "$CLAVIS_NS_HIGH"
+RUN_ID="$(new_run_id)"
 run tkn pipeline start clavis-python -n "$CLAVIS_NS_HIGH" \
+    --labels "$(run_label "$RUN_ID")" \
+    --use-param-defaults \
     --param central-endpoint="$CLAVIS_CENTRAL_IN_CLUSTER" \
     --serviceaccount clavis-builder \
-    --exit-with-pipelinerun-error \
+    --workspace name=sbom,volumeClaimTemplateFile="$CLAVIS_HOME/clavis-python/tekton/sbom-pvc.yaml" \
+    --workspace name=registry-auth,secret=clavis-registry-auth \
     --showlog
+expect_run_succeeded "$CLAVIS_NS_HIGH" "$RUN_ID" "the Python pipeline run"
+PR="$(run_name "$CLAVIS_NS_HIGH" "$RUN_ID")"
 PROVES "intent: the build installs from the internal mirror only. Egress blocking is checked by clavis-gitops infrastructure/verify-airgap.sh; this step does not assert it yet"
 
 step 4 "Show the hash check rejecting a substitute"
@@ -60,7 +66,7 @@ PROVES "intent: the lockfile is the allow-list. The tampered-install failure is 
 
 step 5 "Gate, emit, sign"
 info "The same scan-gate, emit-image and Chains path as the Java lane, using the offline vulnerability database."
-run tkn pipelinerun describe --last -n "$CLAVIS_NS_HIGH"
+run tkn pipelinerun describe "$PR" -n "$CLAVIS_NS_HIGH"
 PROVES "the run record shows the gate, emit and sign tasks that ran. Comparing them with the Java lane is left to the reader; the live assertion lands in the first end-to-end run"
 
 echo

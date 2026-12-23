@@ -7,7 +7,7 @@ layout: default
   Threads through site.docs (sorted by `order`), falling back to
   site.pages when docs/ isn't a Jekyll collection.
 {%- endcomment -%}
-{%- assign tutorial_docs = site.docs | sort: "order" -%}
+{%- assign tutorial_docs = site.docs | where_exp: "d", "d.status != 'in-progress'" | sort: "order" -%}
 {%- if tutorial_docs.size == 0 -%}
   {%- assign tutorial_docs = site.pages | where_exp: "p", "p.order != nil" | sort: "order" -%}
 {%- endif -%}
@@ -41,7 +41,7 @@ layout: default
       {%- if this_part -%}
         <a href="{{ this_part.url | relative_url }}">{{ this_part.title }}</a>
       {%- else -%}
-        <a href="{{ '/docs/00-outline/' | relative_url }}">Tutorial</a>
+        <a href="{{ '/docs/start-here/' | relative_url }}">Tutorial</a>
       {%- endif -%}
       <span class="breadcrumb__sep">/</span>
       <span class="breadcrumb__current">{{ page.title }}</span>
@@ -58,7 +58,7 @@ layout: default
           {%- if page.duration -%}
             <span class="chip">⏱ {{ page.duration }}</span>
           {%- endif -%}
-          <span class="chip">Chapter {{ page.order }}</span>
+          <span class="chip">{{ page.label | default: "Chapter" }} {{ page.order }}</span>
           {%- if page.part -%}<span class="chip chip--accent">{{ page.part }}</span>{%- endif -%}
         </div>
       </div>
@@ -68,8 +68,9 @@ layout: default
       {{ content }}
     </div>
 
+    {%- unless page.status == "in-progress" -%}
     <nav class="pager" aria-label="Tutorial navigation">
-      {%- if prev_doc -%}
+      {%- if current_index and current_index > 0 -%}
         <a class="pager__link pager__link--prev" href="{{ prev_doc.url | relative_url }}">
           <span class="pager__dir">← Previous</span>
           <span class="pager__title">{{ prev_doc.title }}</span>
@@ -78,7 +79,7 @@ layout: default
         <span></span>
       {%- endif -%}
 
-      {%- if next_doc -%}
+      {%- if current_index and next_doc -%}
         <a class="pager__link pager__link--next" href="{{ next_doc.url | relative_url }}">
           <span class="pager__dir">Next →</span>
           <span class="pager__title">{{ next_doc.title }}</span>
@@ -87,6 +88,7 @@ layout: default
         <span></span>
       {%- endif -%}
     </nav>
+    {%- endunless -%}
 
   </div>
 </article>

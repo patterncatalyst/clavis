@@ -21,7 +21,7 @@ need checking against that repo when the cluster run happens.
 
 | Step | Script | What it shows |
 |---|---|---|
-| 1 | `demo-01-bootstrap.sh` | Start CRC, install pinned operators, namespaces, registry, mirror and object store, the cosign key and `stackrox-roxctl-token` Secrets, the offline StackRox vulnerability database |
+| 1 | `demo-01-bootstrap.sh` | Start CRC, install pinned operators, namespaces, registry and package mirror, the tool images, the Chains signing key and `stackrox-roxctl-token` Secrets, the offline StackRox vulnerability database |
 | 2 | `demo-02-build-sign-java.sh` | Run the `clavis-java-build` pipeline, watch create, await, SBOM, scan gate, emit and Chains signing, verify the signature and SBOM on the gated digest |
 | 3 | `demo-03-airgap-python.sh` | Curate hashed inputs, pass the verified transfer gate, build `clavis-python` with `--no-index --require-hashes`, then gate, emit and sign. The transfer is simulated on one node |
 | 4 | `demo-04-scan-gate.sh` | A fixable-CVE image fails the roxctl build gate; an unsigned image is refused at admission by the Trusted image signers policy |

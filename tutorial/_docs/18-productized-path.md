@@ -1,9 +1,12 @@
 ---
 title: "The productized path: RHTAP and Konflux"
-order: 20
-part: In the field and productized paths
 description: "Map the hand-built clavis pipeline onto the supported Red Hat path: Konflux-based pipelines, Conforma, Trusted Artifact Signer, Trusted Profile Analyzer, RHACS, and OpenShift Builds."
 duration: 25 minutes
+order: 18
+part: "FIPS and the field"
+label: "Chapter"
+kind: concept
+permalink: /docs/productized-path/
 ---
 
 ## Learning objectives
@@ -66,7 +69,7 @@ cover them.
 
 ## Why the signing swap matters most
 
-[Signing design]({{ '/docs/10-signing-design/' | relative_url }}) explains why clavis
+[Signing design]({{ '/docs/sign-with-chains/' | relative_url }}) explains why clavis
 uses key-based signing: keyless signing needs a public transparency log and an
 identity provider, and an air-gapped cluster reaches neither. The cost is key
 custody. Someone holds the private key, rotates it, and proves it never left the
@@ -93,7 +96,7 @@ expected pipeline, an SBOM, and no unwaived findings above a threshold.
 Treat it as the productized home for the policy that clavis keeps as scan-gate
 thresholds and trusted-signer rules. The principle carries over unchanged: one
 declared policy, evaluated more than once, with the engine and not a person
-deciding. [AI-assisted remediation]({{ '/docs/21-ai-assisted-remediation/' | relative_url }})
+deciding. [AI-assisted remediation]({{ '/docs/ai-assisted-remediation/' | relative_url }})
 builds on that.
 
 ## Trusted Profile Analyzer
@@ -149,11 +152,3 @@ The final chapter adds an AI proposer to the loop without giving it any authorit
 - The Konflux project documentation and the Conforma documentation (the `ec` CLI and policy bundles).
 - The sigstore project documentation for Fulcio, Rekor, and the cosign verification model.
 - The SLSA specification for provenance levels that these attestations target.
-
----
-
-*Verification status: <span class="status status--unverified">unverified</span>.
-This chapter is design and documentation only and is not backed by a cluster
-run, because the productized components need subscriptions this tutorial does
-not use. Verify each product name, packaging, and version compatibility against
-current Red Hat documentation.*

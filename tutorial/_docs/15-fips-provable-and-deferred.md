@@ -1,9 +1,12 @@
 ---
 title: "FIPS: provable and deferred"
-order: 11
-part: Supply-chain integrity
 description: "Separate what a local OpenShift cluster can prove from what only a FIPS-enabled cluster can, why the images bundle no crypto, and how a TLS named-group default breaks every handshake under a FIPS filter."
 duration: 35 minutes
+order: 15
+part: "FIPS and the field"
+label: "Chapter"
+kind: concept
+permalink: /docs/fips-provable-and-deferred/
 ---
 
 ## Learning objectives
@@ -113,7 +116,3 @@ The next part moves onto the cluster and begins with bootstrapping the platform 
 - Red Hat's documentation on FIPS mode in RHEL and in OpenJDK.
 - OpenJDK JEP 527 on hybrid key exchange in TLS 1.3.
 - The OpenSSL 3 documentation on the FIPS provider.
-
----
-
-*Verification status: <span class="status status--unverified">unverified</span>. The static claims and the local self-tests have been run. Every item in the FIPS-cluster column is unobserved: the provider being active, rejection of non-approved algorithms, and the Java handshake with and without the named-group pin.*

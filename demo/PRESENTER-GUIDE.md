@@ -148,7 +148,7 @@ Show the six-step table and the two deferred confirmations before leaving the sl
 
 **Follows:** Orientation and Foundations. **Label:** CRC-provable.
 
-CRC is already running from the day-before checklist, so this step confirms and shows rather than starts from cold. Show the node, the operators at Succeeded, and the in-cluster registry, mirror, and object store. Say: "Everything is pinned, so what you see is what the tutorial installs."
+CRC is already running from the day-before checklist, so this step confirms and shows rather than starts from cold. Show the node, the operators at Succeeded, and the in-cluster registry and package mirror. Say: "Everything is pinned, so what you see is what the tutorial installs."
 
 If the cluster is cold, do not wait on it live. Show the operator list and move on.
 
@@ -201,5 +201,5 @@ Takeaways to restate in plain terms: the loop is closed only when the running di
 ## If Something Goes Wrong
 
 - **A build or rollout is slow:** narrate the design point for that step and keep the per-step timing visible. Have the dry-run output saved so you can show the finished state.
-- **The cluster misbehaves mid-demo:** switch to `./run-all.sh --explain`, which prints each step and its label without needing the cluster, and walk it as a script. The tutorial's walkthrough chapter is written to be read this way.
+- **The cluster misbehaves mid-demo:** switch to `./run-all.sh --explain`, which prints each step and its label without needing the cluster, and walk it as a script. The Demos pages on the tutorial site are written to be read this way.
 - **A step needs a FIPS cluster:** that is expected, not a failure. Say so and move on.

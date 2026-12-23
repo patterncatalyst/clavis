@@ -1,102 +1,120 @@
 ---
-title: "Workshop plan: task-driven hands-on track"
+title: "Workshop plan: chapters become hands-on modules"
 render_with_liquid: false
 ---
 
-# Workshop plan — task-driven, step-by-step hands-on track
+# Workshop plan: chapters become hands-on modules
 
-## Why
+## Decision (owner, 2026-12-22)
 
-The clavis tutorial has conceptual chapters (the "why") and a 6-step `/demos/`
-walkthrough. This plan adds a **task-driven Workshop**: tracks of small modules a
-consumer steps through on their own CRC, modelled on the pedagogy of a
-trusted-software-supply-chain lab but fully de-identified and public
-(PatternCatalyst, OpenShift Local / CRC — not a vendor lab).
+The site reads as a design book: explanation, then status tables. It becomes a
+hands-on workshop in the shape of the DDD observability workshop and the
+TSSC workshop. This supersedes the earlier "separate workshop track
+next to the concept chapters" plan: the chapters themselves become modules.
 
-Decision (owner): **Workshop + keep concepts.** Add the Workshop as the hands-on
-spine; keep the conceptual chapters as the reference the modules link to; fold
-the current `/demos/` walkthrough into the Workshop.
+- Platform, Java lane, integrity, Python lane and delivery chapters become step
+  modules. Orientation and the field chapters stay short and conceptual.
+- Every module carries at least one diagram.
+- A table stays only when the participant uses it during a step (which file to
+  open, parameter values, the expected check results). Comparisons and
+  inventories become diagrams; status grids are cut (they go stale: the scan
+  gate chapter still said "needs a cluster" after the gate ran live).
+- Stub chapters are never linked as if finished. A module with
+  `status: in-progress` shows on the chapters page without a link.
+- Every expected-output block is pasted from a real run on the cluster, taken
+  while the module is written. No verification footers on reader pages; the run
+  record goes in `reconciliation-plan.md`.
 
-Branding: standard `lgtm-tutorial` layout, **PatternCatalyst amber** accent, no
-Red Hat lab chrome.
+## Module spine
 
-## New lgtm-tutorial variant: "workshop mode"
+```
+front matter: title, order, part, description, duration, label: "Module N", status
+## Why this matters        <= 150 words, the problem this step solves
+{% include excalidraw.html ... %}   Figure N.1 (one or more)
+## Learning objectives     3-5 bullets, each an action the participant takes
+## Before you start        prior module and one command that checks the state
+## Step 1: <imperative>    1-3 sentences, a command block, an "Expected output"
+                           block, then 1-3 sentences on what the output shows
+## Step 2: ...
+## Try it: <negative test> where the module has a control to break (gate, admission)
+## Checkpoint              one command or script and its expected output
+## For deeper coverage     books from the bibliography, upstream docs
+```
 
-A reusable workshop content type (new collection `_modules`, layout `module`,
-tracks index) so the format can be reused across projects. Each module has a
-fixed spine:
+`scripts/check_modules.py` enforces the spine in CI: for every doc with a
+`label` of "Module N", there is a Learning objectives section, at least one
+diagram include, at least one `## Step`, a Checkpoint, no "Verification status"
+section, and no more than two tables. Conceptual chapters (label "Chapter")
+need only the diagram.
 
-- **Goal** — one sentence: what the consumer will have done by the end.
-- **Prerequisites** — prior modules, tools, cluster state.
-- **Steps** — numbered, each a real command (copy-paste) with expected output.
-- **Verify** — an independent check that proves the step worked (not just "no error").
-- **What you proved** — the supply-chain property this module establishes.
-- **Next** — link to the next module; links back to the concept chapter for the "why".
+## Module map (new order)
 
-Nav: Tracks -> Modules (two-level), progress-oriented. Keep the six standard
-nav items plus a Workshop entry.
+| # | Module | From | Kind | Live run needed |
+|---|---|---|---|---|
+| 0 | Start here: tools, OpenShift Local, the four repos | outline, demo prerequisites | hands-on | workstation only |
+| 1 | The remediation loop | ch01 | concept | no |
+| 2 | What runs where: CRC versus a FIPS cluster | ch02 | concept | no |
+| 3 | Bootstrap the platform: operators, registry, identities | ch12, demo-01 | hands-on | fresh cluster |
+| 4 | Read and check the pins | ch03 | hands-on | skopeo only |
+| 5 | Build the Quarkus service image | ch04 | hands-on | local podman |
+| 6 | Run the Java pipeline: Shipwright and Tekton | ch05, demo-02 | hands-on | yes |
+| 7 | Generate and fetch the SBOM | ch08 | hands-on | yes |
+| 8 | Gate on RHACS policy | ch09, demo-04 | hands-on + try it | yes |
+| 9 | Sign with Tekton Chains and verify | ch10, ch13 | hands-on | yes |
+| 10 | Enforce signed-only admission | ch14 | hands-on + try it | yes |
+| 11 | The FastAPI service and system-OpenSSL crypto | ch06 | hands-on | local podman |
+| 12 | Cross the transfer gate and build offline | ch07, demo-03 | hands-on + try it | yes, first Python run |
+| 13 | Deliver with Argo CD and Rollouts | ch15, demo-05 | hands-on | yes, not built yet |
+| 14 | Observe and close the loop | ch16, demo-06 | hands-on | yes, not built yet |
+| 15 | FIPS: what OpenShift Local proves and what it cannot | ch11 | concept | no |
+| 16-19 | Where clavis applies; Hummingbird; the productized path; AI-assisted remediation | ch18-21 | concept, trimmed | no |
 
-## Track 0 — Set up your workstation and cluster (REQUIRED, owner request)
+The Java lane and the integrity controls come first because the Python lane
+reuses the same gate, signing and admission, offline. Chapter 17 (the
+walkthrough) folds into the Demos page, which stays as the run-it-in-one-go
+path.
 
-A real "acquire the tooling" section: where to get each piece, where to install
-it, and how to verify. House install convention: downloaded CLIs go in
-`~/.local/bin` (on PATH).
+## New diagrams (one or more per module)
 
-- **OpenShift Local (CRC)** — download from the Red Hat console
-  (console.redhat.com/openshift/create/local), the free Red Hat pull secret,
-  `crc setup`, sizing (`crc config set cpus/memory/disk-size`), `crc start`,
-  `crc oc-env`. Note the one-time `setcap` that `crc setup` applies.
-- **oc / kubectl** — from the cluster's `oc` or the mirror; verify `oc version`.
-- **tkn** (Tekton CLI) — pin to the Pipelines operator; verify `tkn version`.
-- **argocd** — from the Argo CD release; verify `argocd version --client`.
-- **cosign** — from the sigstore release; verify `cosign version`.
-- **oras** — from the ORAS release; verify `oras version`.
-- **roxctl** — MUST match StackRox Central (download from Central once up, or the
-  RHACS mirror at the matched version); verify `roxctl version` equals Central.
-- **uv** — the Python env/dependency manager; verify `uv --version`.
-- **kustomize**, **syft**, **helm** — verify each `--version`.
-- A `check-prereqs` step that prints OK/MISSING for every tool and the cluster.
+Existing: remediation-loop, four-repos, crc-vs-fips-split, multistage-build,
+java-pipeline-flow, airgap-transfer-gate, emit-after-gate-chains,
+productized-swap, ai-remediation-overlay.
 
-This supersedes `demo/DEMO-PREREQUISITES.md` (which becomes a pointer to Track 0).
+New: workstation-and-cluster (0), platform-bootstrap-order (3),
+pin-resolution (4), sbom-tag-by-digest (7), scan-gate-decision (8),
+chains-sign-verify (9), admission-paths incl. break-glass (10),
+openssl-boundary (11), offline-build-network (12), argo-canary-by-digest (13),
+loop-closure-evidence (14).
 
-## Tracks 1-7 (mapped to clavis, de-identified)
+## Slices (one commit each on the r01 branch, reviewed before commit)
 
-1. **Mirror & verify the base images** — pin UBI 10.3 bases by digest; mirror
-   into the in-cluster registry; verify digest integrity. (Concept: ch03 survey.)
-2. **Curate & pin remediated dependencies** — low-side Maven through an internal
-   proxy; high-side `uv.lock` fully hashed. Map an advisory's fixed version to a
-   pin. (Concept: air-gap / remediation chapters.)
-3. **Golden-path source** — record the exact base digest and remediated
-   dependency versions in each build's `FROM` / lockfile.
-4. **Hermetic build** — forbid external fetches, prefetch for offline build,
-   deny-egress NetworkPolicy, build the image, inspect its SBOM (Syft).
-5. **Sign & gate** — **key-based** cosign via Tekton Chains (no Fulcio/Rekor),
-   the scan-gate (roxctl, fail-closed), admission by the public key. (Concepts:
-   ch09 scan gate, ch10 signing design.)
-6. **Deliver by digest** — Argo CD syncs digest-pinned manifests; Argo Rollouts
-   canary promote and rollback. (Concept: ch15.)
-7. **Evidence & close the loop** — record the SBOM, review the scan result,
-   introduce a CVE, remediate, rebuild, re-scan clean; measure MTTR. (Concept:
-   ch16, ch18.)
+A. Spine and site: `check_modules.py` + CI, chapters page (labels, duration,
+   in-progress rows), outline rewritten as module 0, modules 1, 2, 4, 5, 11
+   (local or no cluster).
+B. Cluster modules 3, 6, 7, 8, 9, 10 with output from a fresh cluster
+   (`crc delete` needs owner approval first).
+C. Module 12: the first Python lane run, gate included.
+D. Modules 13, 14 as the delivery and observability work lands.
+E. Concept trims 15-19, Demos fold-in, then the deck.
 
-## Feeding the modules from the live run
+## Status
 
-Every module's Steps/Verify are filled with **real captured output** from the
-live run on CRC (see `clavis-gitops/_plans/r01-delivery-plan.md`). Nothing is
-asserted that was not run. Verification footers state the cluster the run was
-captured on.
+| Slice | State |
+|---|---|
+| A | done, committed locally (f5b0af3, 68bb053); review fixes pending commit |
+| B | in progress: fresh CRC 4.22.14 (2026-12-23); operators, infrastructure and StackRox steps 1-5 captured |
+| C | not started |
+| D | not started |
+| E | not started |
 
-## Fidelity caveat
+## Live-site link breakage (main, r00.0)
 
-The first live run is captured on CRC **OpenShift 4.22.14 / K8s 1.35 / classic
-OLM** (cached bundle), while the project pins target 5.0.0 / 1.36 / OLM v1.
-Module footers say "verified on CRC 4.22.14"; the operator-install module notes
-that 5.0.0 uses OLM v1 ClusterCatalogs and `:v5.0` channels instead of classic
-Subscriptions.
-
-## Build order
-
-1. Scaffold the workshop variant in `lgtm-tutorial` (collection, layout, nav, CSS).
-2. Author Track 0 (setup/tooling) — no cluster needed.
-3. As each delivery-layer phase lands live, author its track with captured output.
-4. Fold `/demos/` into the matching modules; keep the concept chapters linked.
+Reported 2026-12-23 from the published site. Root cause: links written as
+`{% raw %}{{ '/docs/...' | relative_url }}{% endraw %}`. `raw` stops Liquid,
+so the literal tag reaches kramdown: in prose it shows as `[text]({{ ...`, and
+in a table its `|` also splits the cell. The branch's `check_links.py` run
+against a build of origin/main reports 60 problems (39 unrendered links on
+00-outline, 01, 02 and 03; 9 bare-number link texts on the examples index;
+12 link texts naming a chapter number or an old title). The same checker on
+the branch build: 42 pages, 0 broken, and CI runs it on every PR. The live
+site is fixed when the r01 branch merges; nothing on main changes before then.

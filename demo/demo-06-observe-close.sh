@@ -39,13 +39,19 @@ pause "Press Enter to introduce a CVE"
 step 2 "Introduce a CVE and watch the gate block it"
 info "Pin a dependency to a version with a fixable CVE and push it."
 show "git -C clavis-java commit -am 'test: pin vulnerable dependency'"
+BAD_RUN_ID="$(new_run_id)-bad"
 run tkn pipeline start clavis-java-build -n "$CLAVIS_NS" \
+    --labels "$(run_label "$BAD_RUN_ID")" \
     --param git-revision="${CLAVIS_JAVA_BAD_SHA:-<commit-sha>}" \
     --param central-endpoint="$CLAVIS_CENTRAL_IN_CLUSTER" \
-    --exit-with-pipelinerun-error --showlog \
-    || ok "pipeline failed at the gate, as intended"
+    --use-param-defaults \
+    --workspace name=sbom,volumeClaimTemplateFile="$CLAVIS_HOME/clavis-java/tekton/sbom-pvc.yaml" \
+    --workspace name=dockerconfig,secret=clavis-registry-auth \
+    --showlog
+expect_gate_failure "$CLAVIS_NS" "$BAD_RUN_ID"
 if [ "$EXPLAIN" != "1" ]; then
-    BAD_DIGEST="$(tkn pipelinerun describe --last -n "$CLAVIS_NS" -o jsonpath='{.status.results[?(@.name=="IMAGE_DIGEST")].value}')"
+    BAD_PR="$(run_name "$CLAVIS_NS" "$BAD_RUN_ID")"
+    BAD_DIGEST="$(oc get pipelinerun "$BAD_PR" -n "$CLAVIS_NS" -o jsonpath='{.status.results[?(@.name=="IMAGE_DIGEST")].value}')"
     if [ -n "$BAD_DIGEST" ]; then
         fail "The vulnerable run emitted IMAGE_DIGEST=$BAD_DIGEST. The gate did not stop it."
         exit 1
@@ -57,14 +63,21 @@ PROVES "the pipeline stops; nothing is signed or deployed"
 step 3 "Remediate, rebuild, re-scan clean"
 info "Revert the pin to the fixed version, rebuild, and run the gate again."
 STARTED="$(date +%s)"
+FIXED_RUN_ID="$(new_run_id)-fixed"
 run tkn pipeline start clavis-java-build -n "$CLAVIS_NS" \
+    --labels "$(run_label "$FIXED_RUN_ID")" \
     --param git-revision="${CLAVIS_JAVA_FIXED_SHA:-<commit-sha>}" \
     --param central-endpoint="$CLAVIS_CENTRAL_IN_CLUSTER" \
-    --exit-with-pipelinerun-error --showlog
+    --use-param-defaults \
+    --workspace name=sbom,volumeClaimTemplateFile="$CLAVIS_HOME/clavis-java/tekton/sbom-pvc.yaml" \
+    --workspace name=dockerconfig,secret=clavis-registry-auth \
+    --showlog
+expect_run_succeeded "$CLAVIS_NS" "$FIXED_RUN_ID" "the fixed rebuild"
 FIXED_DIGEST="<IMAGE_URL>@<IMAGE_DIGEST of the fixed run>"
 if [ "$EXPLAIN" != "1" ]; then
-    FIXED_URL="$(tkn pipelinerun describe --last -n "$CLAVIS_NS" -o jsonpath='{.status.results[?(@.name=="IMAGE_URL")].value}')"
-    FIXED_SHA="$(tkn pipelinerun describe --last -n "$CLAVIS_NS" -o jsonpath='{.status.results[?(@.name=="IMAGE_DIGEST")].value}')"
+    FIXED_PR="$(run_name "$CLAVIS_NS" "$FIXED_RUN_ID")"
+    FIXED_URL="$(oc get pipelinerun "$FIXED_PR" -n "$CLAVIS_NS" -o jsonpath='{.status.results[?(@.name=="IMAGE_URL")].value}')"
+    FIXED_SHA="$(oc get pipelinerun "$FIXED_PR" -n "$CLAVIS_NS" -o jsonpath='{.status.results[?(@.name=="IMAGE_DIGEST")].value}')"
     if [ -z "$FIXED_URL" ] || [ -z "$FIXED_SHA" ]; then
         fail "The fixed rebuild produced no IMAGE_URL / IMAGE_DIGEST."
         exit 1

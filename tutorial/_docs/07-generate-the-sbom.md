@@ -1,9 +1,12 @@
 ---
 title: "SBOM with Syft"
-order: 8
-part: Supply-chain integrity
-description: "Generate an SPDX JSON software bill of materials for an image addressed by digest, and attach it to that image in the registry as an OCI referrer."
+description: "Generate an SPDX JSON software bill of materials for an image addressed by digest, and store it beside that image in the registry under a tag derived from the digest."
 duration: 30 minutes
+order: 7
+part: "Supply-chain integrity"
+label: "Chapter"
+kind: concept
+permalink: /docs/generate-the-sbom/
 ---
 
 ## Learning objectives
@@ -12,7 +15,7 @@ By the end of this chapter you can:
 
 - Explain why the SBOM task scans `repo@digest` from the registry instead of a local build directory.
 - Read the `clavis-syft-sbom` Task and say what each of its two steps does and why they are separate.
-- Describe an OCI referrer and why `oras attach` keeps the SBOM bound to one exact image.
+- Explain how a tag derived from the image digest binds the SBOM to one exact image, and why the OpenShift registry needs that instead of an OCI referrer.
 - Identify which parts of the SBOM step are provable locally and which need a cluster registry.
 
 ## Diagram
@@ -23,7 +26,7 @@ By the end of this chapter you can:
 
 The build chapters produced an image. A scanner can tell you what is vulnerable in it today, but only an inventory tells you what is in it at all, and it lets you answer the next CVE question without rebuilding anything. This chapter adds that inventory as a pipeline task and stores it where the image lives, so the two cannot drift apart.
 
-The task is `tekton/tasks/syft-sbom.yaml` in the [clavis-java repository](https://github.com/patterncatalyst/clavis-java). The later chapters on the [scan gate]({{ '/docs/09-the-scan-gate/' | relative_url }}) and [signing design]({{ '/docs/10-signing-design/' | relative_url }}) depend on the digest-addressed handoff that this task also uses.
+The task is `tekton/tasks/syft-sbom.yaml` in the [clavis-java repository](https://github.com/patterncatalyst/clavis-java). The later chapters on the [scan gate]({{ '/docs/scan-gate/' | relative_url }}) and [signing design]({{ '/docs/sign-with-chains/' | relative_url }}) depend on the digest-addressed handoff that this task also uses.
 
 ## What the task consumes
 
@@ -43,7 +46,9 @@ The pipeline calls `clavis-syft-sbom` right after `await-buildrun`, passing two 
 
 Two parameters name the image: a repository with no tag and no digest, and a `sha256:` digest. They stay separate because the next step needs to join them as `repo@digest`. A tag is mutable. If the SBOM were generated for `repo:abc123` and someone retagged that name between steps, the inventory would describe a different image than the one that gets gated and signed. Digest addressing removes that gap: the SBOM, the scan, and the signature all point at the same bytes.
 
-The three remaining parameters are defaults you rarely change. `syft-image` and `oras-image` are pinned by tag and by digest, so a moved tag upstream cannot change what runs in your pipeline. `plain-http` is the string `"false"` unless you are pointing at a non-TLS development registry. Tekton parameters are strings, which is why the boolean is quoted.
+The remaining parameter, `plain-http`, is the string `"false"` unless you are pointing at a non-TLS development registry. Tekton parameters are strings, which is why the boolean is quoted.
+
+The tool images are not parameters, so a PipelineRun cannot swap them. They are UBI images built on your cluster from `clavis-gitops/tools/`. Git names them without a digest, because each cluster's build produces its own; `clavis-gitops/tools/with-tool-images.sh` writes in the digests your cluster recorded when `tekton/` is applied, and an admission policy refuses any `clavis-tools` image that is not one of them.
 
 ## How the Task works
 
@@ -67,11 +72,11 @@ The `dockerconfig` workspace carries registry credentials. It is `readOnly` beca
 
 ```yaml
 - name: syft
-  image: $(params.syft-image)
+  image: image-registry.openshift-image-registry.svc:5000/clavis-tools/syft
   env:
     - name: DOCKER_CONFIG
       value: $(workspaces.dockerconfig.path)
-  command: ["/syft"]
+  command: ["/usr/local/bin/syft"]
   args:
     - "registry:$(params.image-url)@$(params.image-digest)"
     - "--output"
@@ -84,28 +89,43 @@ The output format is `spdx-json`. SPDX is an ISO-standard inventory format and J
 
 Syft reads package databases and language manifests inside the image layers. For this image that means the UBI RPM database plus the Maven artifacts in the Quarkus fast-jar layout. It reports what it can identify. An SBOM generated this way is an observation of the image rather than a build-time declaration, so a dependency copied in as an unlabeled blob can be missed.
 
-### Step two: attach
+### Step two: push beside the image
 
 ```yaml
 - name: attach
-  image: $(params.oras-image)
+  image: image-registry.openshift-image-registry.svc:5000/clavis-tools/oras
   env:
     - name: DOCKER_CONFIG
       value: $(workspaces.dockerconfig.path)
+    - name: REPO
+      value: $(params.image-url)
+    - name: DIGEST
+      value: $(params.image-digest)
+    - name: PLAIN_HTTP
+      value: $(params.plain-http)
   workingDir: $(workspaces.sbom.path)
-  command: ["/bin/oras"]
-  args:
-    - attach
-    - "--artifact-type"
-    - application/spdx+json
-    - "--plain-http=$(params.plain-http)"
-    - "$(params.image-url)@$(params.image-digest)"
-    - "sbom.spdx.json:application/spdx+json"
+  script: |
+    #!/bin/sh
+    set -eu
+    case "$DIGEST" in                                              #A
+      sha256:*) hex=${DIGEST#sha256:} ;;
+      *) echo "unexpected digest: $DIGEST" >&2; exit 1 ;;
+    esac
+    ...                                                            #B
+    oras push --plain-http="$PLAIN_HTTP" --artifact-type application/spdx+json \
+      --annotation "dev.clavis.sbom.subject=$REPO@$DIGEST" \
+      "$REPO:sha256-$hex.sbom" sbom.spdx.json:application/spdx+json   #C
 ```
 
-`oras attach` pushes the SBOM as a new artifact whose manifest has a `subject` field pointing at the image digest. That relationship is an OCI referrer. The SBOM is a separate object with its own digest, stored in the same repository, and discoverable by asking the registry "what refers to this image?" The image itself is not modified, so its digest does not change. That is the property that matters: attaching an SBOM cannot invalidate anything already computed over the image.
+- **#A** The digest arrives as an environment variable, never spliced into the script, and is checked to be `sha256:` followed by 64 hex characters before it becomes part of a tag.
+- **#B** The elided lines reject any other character or length.
+- **#C** The SBOM is pushed to the image's own repository under the tag `sha256-<hex>.sbom`.
 
-`--artifact-type application/spdx+json` labels the referrer so tools can filter for SBOMs among signatures and attestations that also refer to the same image. The final argument, `sbom.spdx.json:application/spdx+json`, is the file and its media type. `workingDir` is set to the workspace so that relative file name resolves.
+The tag is the link. `sha256-<hex>` is the image digest with the colon replaced, which is the convention cosign uses for its `.sig` and `.att` tags, so the signature, the attestation and the SBOM for one image sit side by side under predictable names. The image itself is not modified, so its digest does not change: storing an SBOM cannot invalidate anything already computed over the image. The `dev.clavis.sbom.subject` annotation records the full `repo@digest` inside the SBOM's manifest as well. It is a project key rather than `org.opencontainers.image.ref.name`, which names a tag inside an index, not the image an artifact describes.
+
+The OCI 1.1 way to link the two is a referrer, a manifest whose `subject` field points at the image, which `oras attach` creates. The OpenShift image registry has no referrers API, so `oras attach` falls back to a tag index that lists the referrers, and the registry rejects that index: every manifest it stores is recorded in an image stream, and an image stream requires a platform on each index entry. A plain manifest under a digest-derived tag is stored like any other image. On a registry with referrer support, `oras attach` is the tidier choice.
+
+`--artifact-type application/spdx+json` labels the artifact so tools can tell an SBOM from a signature or an attestation. The final argument, `sbom.spdx.json:application/spdx+json`, is the file and its media type. `workingDir` is set to the workspace so that relative file name resolves.
 
 Why two steps instead of one container that does both? Syft and oras are separate upstream tools with their own images, each pinned by digest. Keeping them as steps means a version bump to one does not touch the other, and a failure points at one tool.
 
@@ -122,26 +142,26 @@ args:
 ```
 
 - The format is CycloneDX JSON, not SPDX. The task description gives the reason: the Python `dist-info` metadata Syft reads is what the scanner matches against later.
-- There is no `attach` step and no `oras`. The document lands in the `sbom` workspace as `sbom.cdx.json`, and nothing in the task pushes it to the registry.
+- There is no push step and no `oras`. The document lands in the `sbom` workspace as `sbom.cdx.json`, and nothing in the task pushes it to the registry.
 - The Syft image is pinned by digest inline, and `SYFT_CHECK_FOR_APP_UPDATE` is set to `"false"` so the tool makes no outbound version check on a network that has no outbound access.
 
-So in the Java lane the SBOM is stored as a registry referrer, and in the Python lane it is a workspace file only. Neither task emits the SBOM as a Tekton result or signs it. Signing is a later pipeline stage, and the chapter on signing design covers what it covers.
+So in the Java lane the SBOM is stored in the registry beside the image, and in the Python lane it is a workspace file only. Neither task emits the SBOM as a Tekton result or signs it. Signing is a later pipeline stage, and the chapter on signing design covers what it covers.
 
 ## Fragile bits
 
 - The image must already be pushed and readable. The task runs after `await-buildrun`, so it is.
-- Referrer discovery depends on registry support. A registry without the OCI 1.1 referrers API falls back to a tag-schema convention in oras, which works but is less tidy to query.
-- A failed attach fails the pipeline, and so nothing downstream runs. An SBOM that was generated but never stored is treated as a failure.
+- The tag convention is a naming agreement, not a registry relationship: nothing stops someone with push access from overwriting `sha256-<hex>.sbom`. The SBOM is trustworthy only while push access to the repository is.
+- A failed push fails the pipeline, and so nothing downstream runs. An SBOM that was generated but never stored is treated as a failure.
 - The SBOM is not signed by this task. Signing happens later in the pipeline and is covered in the signing chapter.
 
 ## Run it
 
-The task is applied with the rest of `tekton/` (`oc apply -k tekton/`) and runs as part of the PipelineRun. After a successful run you can list what refers to the image with `oras discover <repo>@<digest>` and pull the document with `oras pull`. Feed it to any SPDX-aware tool to answer "does this image contain package X?".
+The task is applied with the rest of `tekton/` (`../clavis-gitops/tools/with-tool-images.sh tekton/ | oc apply -f -`) and runs as part of the PipelineRun. After a successful run the repository has a `sha256-<hex>.sbom` tag beside the image; `oras pull <repo>:sha256-<hex>.sbom` fetches the document. Feed it to any SPDX-aware tool to answer "does this image contain package X?".
 
 ## What you learned
 
 - The SBOM is generated from the registry by digest, so it describes exactly the bytes that are later gated and signed.
-- `oras attach` stores the SBOM as an OCI referrer, which links it to the image without changing the image's digest.
+- The SBOM is stored under a tag derived from the image digest, which links it to the image without changing the image's digest and works on a registry without the referrers API.
 - Two steps, two pinned tool images, one shared workspace.
 
 The next chapter adds the gate that decides whether this image is allowed to continue.
@@ -151,8 +171,5 @@ The next chapter adds the gate that decides whether this image is allowed to con
 - The SPDX specification, published by the Linux Foundation, for the document model behind `spdx-json`.
 - The OCI Image and Distribution specifications, for the `subject` field and the referrers API.
 - Anchore's Syft documentation for supported sources and cataloguers.
-- The ORAS project documentation for `attach`, `discover`, and `pull`.
-
----
-
-*Verification status: <span class="status status--unverified">unverified</span>. The Task YAML is authored and parses, but it has not run on a cluster. The highest-risk items to confirm on a real run are Syft authenticating to the OpenShift internal registry and `oras attach` against that registry's referrers support.*
+- The ORAS project documentation for `push`, `attach`, and `pull`.
+- The Sigstore cosign documentation, for the `sha256-<digest>.sig` tag convention.

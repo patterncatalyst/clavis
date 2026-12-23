@@ -1,8 +1,12 @@
 ---
-title: "Argo CD and Rollouts"
-order: 15
-part: Delivery on the cluster
+title: "Deliver with Argo CD and Rollouts"
 description: "Deliver signed images through Argo CD and promote them with an Argo Rollouts canary."
+order: 13
+part: "Delivery on the cluster"
+label: "Module"
+kind: module
+permalink: /docs/deliver-with-argo/
+status: in-progress
 ---
 
 ## Planned scope
@@ -17,4 +21,3 @@ description: "Deliver signed images through Argo CD and promote them with an Arg
   <p class="callout__title">Not yet written - needs a live cluster</p>
   <p>This chapter covers delivery on OpenShift Local. The cluster is up, but this part of the delivery layer has not been run yet; the chapter ships once that run is captured.</p>
 </div>
-

@@ -1,9 +1,12 @@
 ---
 title: "Signing design"
-order: 10
-part: Supply-chain integrity
 description: "Design signing so the pipeline never signs an image that failed its scan gate, and so a verifier can tell a gated image from one that is only signed: key-based cosign through Tekton Chains, no transparency log, a late emit task, and a provenance check."
 duration: 40 minutes
+order: 9
+part: "Supply-chain integrity"
+label: "Chapter"
+kind: concept
+permalink: /docs/sign-with-chains/
 ---
 
 ## Learning objectives
@@ -27,7 +30,7 @@ The sources are `tekton/README.md` ("Why a separate emit task"), `tekton/tasks/e
 
 ## The signing model
 
-clavis signs with a cosign key pair, driven by Tekton Chains. Three choices follow from the environment.
+clavis signs with a key pair held on the cluster, driven by Tekton Chains, and the signatures are in the cosign format, so `cosign verify` checks them. Three choices follow from the environment.
 
 **Key-based, not keyless.** Keyless signing exchanges an OIDC identity for a short-lived certificate from Fulcio. That needs an identity provider reachable by Fulcio and, for the signature to be verifiable later, a public transparency log. The air-gapped lane has neither. A static key pair is the form of signing that works the same on the connected and disconnected sides. The cost is key custody: the private key is a Secret on the cluster, it is never committed, and rotating it is an operational task that keyless signing avoids.
 
@@ -35,7 +38,7 @@ clavis signs with a cosign key pair, driven by Tekton Chains. Three choices foll
 
 **No Fulcio.** Follows from the first choice. There are no certificates, only a key.
 
-Chains stores signatures and attestations next to the image in the OCI registry, in the same referrer-adjacent way the SBOM was attached in the [SBOM chapter]({{ '/docs/08-sbom-with-syft/' | relative_url }}). The signing configuration is applied from the GitOps repository, in `infrastructure/tektonconfig.yaml`. These are the settings that matter, as they appear in the `chains-config` ConfigMap:
+Chains stores signatures and attestations next to the image in the OCI registry, in the same referrer-adjacent way the SBOM was attached in the [SBOM chapter]({{ '/docs/generate-the-sbom/' | relative_url }}). The signing configuration is applied from the GitOps repository, in `infrastructure/tektonconfig.yaml`. These are the settings that matter, as they appear in the `chains-config` ConfigMap:
 
 ```yaml
 data:
@@ -46,7 +49,7 @@ data:
   transparency.enabled: "false"           # no Rekor upload
 ```
 
-The private key is a Secret in the same `openshift-pipelines` namespace as the Chains controller, because Chains signs from there and nowhere else. Pipeline namespaces never hold it, so a compromised build pod cannot read it, although, as the section on what a signature proves shows, it does not need to. `cosign generate-key-pair` stores the key's password in the same Secret, so anyone who can read Secrets in that namespace, or read etcd, holds the key; encrypt etcd, or use a KMS-backed signer, in production. The public half is the part other components receive: the admission policy that decides what may run uses it to verify signatures. `transparency.enabled=false` matters because Chains would otherwise attempt an upload to a log the gap cannot reach.
+The private key is a Secret in the same `openshift-pipelines` namespace as the Chains controller, because Chains signs from there and nowhere else. Pipeline namespaces never hold it, so a compromised build pod cannot read it, although, as the section on what a signature proves shows, it does not need to. The key is an ECDSA P-256 key that openssl generates, stored unencrypted as `x509.pem` because that is the form the Chains x509 signer reads, so anyone who can read Secrets in that namespace, or read etcd, holds the key; encrypt etcd, or use a KMS-backed signer, in production. The public half is the part other components receive: the admission policy that decides what may run uses it to verify signatures. `transparency.enabled=false` matters because Chains would otherwise attempt an upload to a log the gap cannot reach.
 
 ## How Chains finds the image to sign
 
@@ -147,7 +150,3 @@ The last chapter in this part takes on a different kind of claim: which of these
 - The Tekton Chains documentation on type hinting, signer configuration, and storage backends.
 - The cosign documentation on key-based signing and verification.
 - The SLSA specification, for how signed provenance fits into build integrity levels.
-
----
-
-*Verification status: <span class="status status--unverified">unverified</span>. Chains signing, the bare-TaskRun signature and the provenance shape were observed on OpenShift Local. Still to run: the full pipeline with a failing gate, checking that no signature is stored for that digest.*

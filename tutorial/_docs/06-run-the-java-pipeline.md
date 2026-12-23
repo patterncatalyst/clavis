@@ -1,9 +1,12 @@
 ---
 title: "Shipwright and Tekton for the Java build"
-order: 5
-part: "The connected Java lane"
 description: "Walk the Shipwright ClusterBuildStrategy, Build, and BuildRun, then the Tekton pipeline that drives them: create-buildrun, await-buildrun, syft-sbom, scan-gate, and emit-image."
 duration: 45 minutes
+order: 6
+part: "The connected Java lane"
+label: "Chapter"
+kind: concept
+permalink: /docs/run-the-java-pipeline/
 ---
 
 ## Learning objectives
@@ -147,25 +150,24 @@ The excerpt abbreviates the messages; the real script prints more context before
 
 After `True`, it reads `.status.output.digest` and `.status.buildSpec.output.image`. The comment explains why the second path: because the `BuildRun` carries an inline spec, the resolved output image lives under `status.buildSpec`, and reading `spec.output.image` returned an empty repository. The digest must match `^sha256:[0-9a-f]{64}$` or the task fails. The repository is derived by stripping any `@digest` and any trailing `:tag` after the last slash.
 
-The results are named `BUILT_REPO` and `BUILT_SHA`, not `IMAGE_URL` or `IMAGE_DIGEST`, and not `BUILT_IMAGE_URL`. Tekton Chains finds signable images by matching result-name suffixes (`strings.HasSuffix` against `IMAGE_URL` and `IMAGE_DIGEST`, per the task's own comment), so any name ending in `IMAGE_URL` would be signed before the gate. That is why `BUILT_IMAGE_URL` would still fail the purpose: it ends in the matched suffix. The task's comment records this reasoning next to the result declarations, which is where the next maintainer will look before renaming them. [Signing design]({{ '/docs/10-signing-design/' | relative_url }}) covers this in full.
+The results are named `BUILT_REPO` and `BUILT_SHA`, not `IMAGE_URL` or `IMAGE_DIGEST`, and not `BUILT_IMAGE_URL`. Tekton Chains finds signable images by matching result-name suffixes (`strings.HasSuffix` against `IMAGE_URL` and `IMAGE_DIGEST`, per the task's own comment), so any name ending in `IMAGE_URL` would be signed before the gate. That is why `BUILT_IMAGE_URL` would still fail the purpose: it ends in the matched suffix. The task's comment records this reasoning next to the result declarations, which is where the next maintainer will look before renaming them. [Signing design]({{ '/docs/sign-with-chains/' | relative_url }}) covers this in full.
 
 ### syft-sbom
 
-`clavis-syft-sbom` runs two steps over a shared `sbom` workspace. `syft` scans `registry:<repo>@<digest>` and writes `sbom.spdx.json` as SPDX JSON. `attach` uses `oras attach` with `--artifact-type application/spdx+json` to store the file in the registry as an OCI referrer of the image. Both images are pinned by digest, and the `DOCKER_CONFIG` variable points at the projected credentials workspace. Scanning by digest means the SBOM describes exactly the image that was built, not whatever the tag points at later.
+`clavis-syft-sbom` runs two steps over a shared `sbom` workspace. `syft` scans `registry:<repo>@<digest>` and writes `sbom.spdx.json` as SPDX JSON. `attach` uses `oras push` with `--artifact-type application/spdx+json` to store the file in the image's repository under the tag `sha256-<hex>.sbom`, derived from the digest (the OpenShift registry rejects the tag index `oras attach` would fall back to). Both images are pinned by digest, and the `DOCKER_CONFIG` variable points at the projected credentials workspace. Scanning by digest means the SBOM describes exactly the image that was built, not whatever the tag points at later.
 
 ### scan-gate
 
-`clavis-scan-gate` runs `roxctl image check` against `<repo>@<digest>` with an API token from a Secret (`stackrox-roxctl-token`, key `token`), loaded through `valueFrom.secretKeyRef` so it never appears in the manifest. The script builds an argument array, optionally appends `--insecure-skip-tls-verify` (only for CRC's self-signed Central route, off by default), and runs the command under `set -e`. The core is two lines:
+`clavis-scan-gate` runs `roxctl image check` against `<repo>@<digest>` with an API token from a Secret (`stackrox-roxctl-token`, key `token`), loaded through `valueFrom.secretKeyRef` so it never appears in the manifest. roxctl verifies Central's certificate against ConfigMap `stackrox-central-ca`, and `--namespace` names the namespace whose pull secrets StackRox uses to read the image. The script builds an argument array and runs it under `set -e`:
 
 ```bash
-args=(image check --endpoint "$CENTRAL" --image "$IMAGE" --output table --send-notifications=false)
-[[ "$INSECURE" == "true" ]] && args+=(--insecure-skip-tls-verify)
+args=(image check --endpoint "$CENTRAL" --image "$IMAGE" --namespace "$NAMESPACE" --output table --send-notifications=false)
 roxctl "${args[@]}"
 ```
 
 `IMAGE` is `<repo>@<digest>`, so the scan covers exactly the pushed bytes. A non-zero exit fails the task and the pipeline.
 
-There is no flag to name policies. `roxctl image check` evaluates everything Central has and fails only if a policy with build-stage enforcement is violated. If Central has no such policy, the command exits 0 and the gate passes. [The scan gate]({{ '/docs/09-the-scan-gate/' | relative_url }}) returns to this dependency.
+There is no flag to name policies. `roxctl image check` evaluates everything Central has and fails only if a policy with build-stage enforcement is violated. If Central has no such policy, the command exits 0 and the gate passes. [The scan gate]({{ '/docs/scan-gate/' | relative_url }}) returns to this dependency.
 
 ### emit-image
 
@@ -189,10 +191,12 @@ One fragile point remains. `emit-image` does not check that the gate passed; it 
 
 ```bash
 oc apply -k shipwright/
-oc apply -k tekton/
+../clavis-gitops/tools/with-tool-images.sh tekton/ | oc apply -f -
 ```
 
-Then create a `PipelineRun` that sets `git-revision` to a commit SHA and `central-endpoint` to `host:443`, and binds a `volumeClaimTemplate` for `sbom` and a Secret projected as `config.json` for `dockerconfig`. The README has the exact workspace block. Watch with `tkn pipelinerun logs -f`. A healthy run ends with `built <repo>@sha256:...` from await, an SBOM referrer visible with `oras discover`, a clean gate table, and `emitted <repo>@<digest>`.
+The SBOM task's Syft and ORAS images are built on your cluster, so git names them without a digest. `with-tool-images.sh` adds the digests your cluster recorded, and admission refuses any other.
+
+Then create a `PipelineRun` that sets `git-revision` to a commit SHA and `central-endpoint` to `central.stackrox.svc:443`, and binds a `volumeClaimTemplate` for `sbom` and the `clavis-registry-auth` Secret for `dockerconfig`. The README has the exact workspace block. Watch with `tkn pipelinerun logs -f`. A healthy run ends with `built <repo>@sha256:...` from await, a `sha256-<hex>.sbom` tag beside the image, a clean gate table, and `emitted <repo>@<digest>`.
 
 ## What you learned
 
@@ -209,8 +213,3 @@ The next chapter turns to the Python lane, where the build must work with no net
 - Red Hat OpenShift Pipelines documentation on Tekton `Task` results and workspaces.
 - Tekton Chains documentation on type hinting and `IMAGE_URL` / `IMAGE_DIGEST` results.
 - The Syft, ORAS, and StackRox `roxctl image check` documentation.
-
----
-
-*Verification status: <span class="status status--unverified">unverified</span>.
-The manifests parse as YAML, the Shipwright resources validate against the v0.20.0 CRD schemas, and the await task's branch logic ran against a stubbed `oc`. The pipeline has not run on a cluster. Confirm on a live run: the buildah step under its SCC, the push to the internal registry, `oras attach` against that registry, `roxctl` behavior when Central enforces a build-stage policy, and Chains signing on the emitted results.*

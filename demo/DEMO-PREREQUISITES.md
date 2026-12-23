@@ -9,7 +9,7 @@ been run end to end yet; this page lists what the run needs.
 |---|---|---|
 | CPU | 12 vCPU | Builds, the scanner, GitOps and observability share one node |
 | RAM | 32 GB for CRC | StackRox Central and Scanner are the largest consumers |
-| Disk | 200 GB | Registry, package mirror, object store and image layers |
+| Disk | 200 GB | Registry, package mirror and image layers |
 
 You need a Red Hat pull secret from the OpenShift Local download page. Pass it
 to `crc start` when prompted. Keep the file out of the repo.
@@ -41,7 +41,7 @@ one.
 
 | Secret | Holds | Used by |
 |---|---|---|
-| `signing-secrets` | cosign key pair, provisioned in the Chains namespace (`openshift-pipelines`), not `clavis` | Tekton Chains (key-based signing, no Rekor, no Fulcio) |
+| `signing-secrets` | ECDSA key from `infrastructure/signing-key.sh` (`x509.pem`, `cosign.pub`), in the Chains namespace (`openshift-pipelines`), not `clavis` | Tekton Chains (key-based signing, no Rekor, no Fulcio) |
 | `stackrox-roxctl-token` (key `token`) | Central API token with image-check permission | the `scan-gate` task |
 | registry credentials (`config.json`) | push and pull access to the internal registry | build and SBOM tasks |
 

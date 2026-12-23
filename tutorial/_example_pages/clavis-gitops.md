@@ -34,14 +34,14 @@ https://github.com/patterncatalyst/clavis-gitops
 
 These chapters ship as each delivery phase is run on the cluster:
 
-- [CRC bootstrap and operators]({{ '/docs/12-crc-bootstrap-and-operators/' | relative_url }})
-- [Chains signing, live]({{ '/docs/13-chains-signing-live/' | relative_url }})
-- [StackRox policy and admission]({{ '/docs/14-stackrox-policy-and-admission/' | relative_url }})
-- [Argo CD and Rollouts]({{ '/docs/15-argocd-and-rollouts/' | relative_url }})
-- [Observability]({{ '/docs/16-observability/' | relative_url }})
-- [The walkthrough]({{ '/docs/17-the-walkthrough/' | relative_url }})
+- [Bootstrap the platform]({{ '/docs/bootstrap-the-platform/' | relative_url }})
+- [Signing design]({{ '/docs/sign-with-chains/' | relative_url }})
+- [Enforce signed-only admission]({{ '/docs/signed-only-admission/' | relative_url }})
+- [Deliver with Argo CD and Rollouts]({{ '/docs/deliver-with-argo/' | relative_url }})
+- [Observe and close the loop]({{ '/docs/observe-and-close/' | relative_url }})
+- [Walkthrough demo]({{ '/demos/' | relative_url }})
 
 The build chapters that come first are complete, and the signing design in
-[Signing design]({{ '/docs/10-signing-design/' | relative_url }}) describes what the delivery layer will enforce.
+[Signing design]({{ '/docs/sign-with-chains/' | relative_url }}) describes what the delivery layer will enforce.
 
 Back to [all examples]({{ '/examples/' | relative_url }}).

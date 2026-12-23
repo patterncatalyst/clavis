@@ -28,7 +28,7 @@ endpoints. It is a local check and does not prove the air-gapped build.
 
 ## Chapters that use it
 
-- [FastAPI service and air-gap crypto]({{ '/docs/06-fastapi-service-and-airgap-crypto/' | relative_url }}): the app and the Containerfile.
-- [Building with no network]({{ '/docs/07-building-with-no-network/' | relative_url }}): `build-inputs/` and `transfer/`.
+- [The FastAPI service and air-gap-safe crypto]({{ '/docs/fastapi-and-openssl/' | relative_url }}): the app and the Containerfile.
+- [Building with no network]({{ '/docs/transfer-gate-and-offline-build/' | relative_url }}): `build-inputs/` and `transfer/`.
 
 Back to [all examples]({{ '/examples/' | relative_url }}).

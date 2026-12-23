@@ -29,7 +29,16 @@ jobs:
           bundler-cache: true
       - name: Build the tutorial site
         working-directory: tutorial
-        run: bundle exec jekyll build --baseurl ""
+        run: bundle exec jekyll build --baseurl /clavis -d _ci/clavis
+      - name: Links, anchors and unrendered Liquid
+        working-directory: tutorial
+        run: python3 scripts/check_links.py _ci /clavis
+      - name: Module spine
+        working-directory: tutorial
+        run: python3 scripts/check_modules.py _docs
+      - name: Checker self-test
+        working-directory: tutorial
+        run: python3 scripts/test_check_modules.py
 
   ci-ok:
     if: always()

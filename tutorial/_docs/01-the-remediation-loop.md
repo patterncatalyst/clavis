@@ -1,9 +1,12 @@
 ---
 title: "The remediation loop"
+description: "The closed remediation loop end to end, the four repos that implement it, and the two trust boundaries it crosses."
+duration: 15 minutes
 order: 1
 part: "Orientation"
-description: "The closed remediation loop end to end, the four repos that implement it, and the two trust boundaries it crosses."
-duration: 20 minutes
+label: "Chapter"
+kind: concept
+permalink: /docs/the-remediation-loop/
 ---
 
 ## Learning objectives
@@ -15,15 +18,13 @@ By the end of this chapter you can:
 - Identify the two trust boundaries and explain why the repo layout models them.
 - Explain why the loop is only closed by a re-scan, not by a merged fix.
 
-## Diagram
-
-{% raw %}{% include excalidraw.html file="remediation-loop" alt="A closed loop. A CVE is found in a running image, remediated in the connected Java build, carried across the air gap, rebuilt in the Python build, signed, scan-gated, delivered by Argo CD, observed, and the loop closes when the re-scan is clean." caption="Figure 1.1: The remediation loop" %}{% endraw %}
-
 ## Why this matters
 
 Fixing a vulnerability is the short part. In a regulated environment the long part is proving the fix reached production: that the patched artifact was built from known inputs, scanned, signed, and is the one running. clavis builds that whole path as one loop, so each stage hands evidence to the next and the last stage feeds the first.
 
-Every later chapter zooms into one stage of this loop. This chapter gives you the whole picture first, so the later detail has somewhere to attach.
+Every module after this one builds one stage of this loop on your cluster. This chapter gives you the whole picture first.
+
+{% include excalidraw.html file="remediation-loop" alt="A closed loop. A CVE is found in a running image, remediated in the connected Java build, carried across the air gap, rebuilt in the Python build, signed, scan-gated, delivered by Argo CD, observed, and the loop closes when the re-scan is clean." caption="Figure 1.1: The remediation loop" %}
 
 ## The loop, stage by stage
 
@@ -38,20 +39,15 @@ Read Figure 1.1 clockwise from the top.
 7. **Observe.** Both services emit OpenTelemetry traces and metrics, so you can see the new image serving traffic.
 8. **Close.** The scanner re-checks the digest that is now running. If it is clean, the loop is closed. If it is not, the finding is still open and the loop runs again.
 
-The codename means "key": the design depends on key-based cosign signing through Tekton Chains rather than keyless signing, because keyless signing needs a public transparency log that an air-gapped site cannot reach. [Signing design]({% raw %}{{ '/docs/10-signing-design/' | relative_url }}{% endraw %}) covers that choice.
+The codename means "key": the design depends on key-based cosign signing through Tekton Chains rather than keyless signing, because keyless signing needs a public transparency log that an air-gapped site cannot reach. [Signing design]({{ '/docs/sign-with-chains/' | relative_url }}) covers that choice.
 
 ## The four repos
 
-{% raw %}{% include excalidraw.html file="four-repos" alt="Four repos arranged across two trust boundaries. clavis-java on the connected low side, clavis-python on the air-gapped high side, with the air gap between them. clavis-gitops is the shared delivery layer. clavis is the umbrella holding the tutorial, presentation, and demo scripts." caption="Figure 1.2: The four repos and the two trust boundaries" %}{% endraw %}
+{% include excalidraw.html file="four-repos" alt="Four repos arranged across two trust boundaries. clavis-java on the connected low side, clavis-python on the air-gapped high side, with the air gap between them. clavis-gitops is the shared delivery layer. clavis is the umbrella holding the tutorial, presentation, and demo scripts." caption="Figure 1.2: The four repos and the two trust boundaries" %}
 
-| Repo | Side | Owns |
-|---|---|---|
-| [clavis-java](https://github.com/patterncatalyst/clavis-java) | Connected (low) | A Quarkus service on UBI 10 and OpenJDK 25, its Shipwright build, and the Tekton pipeline that sequences SBOM, scan gate, and emit. |
-| [clavis-python](https://github.com/patterncatalyst/clavis-python) | Air-gapped (high) | A FastAPI service on UBI 10 and Python 3.14, built offline from a hashed lock, with its own pipeline. |
-| [clavis-gitops](https://github.com/patterncatalyst/clavis-gitops) | Shared | Cluster bootstrap, Shipwright, Tekton Chains, StackRox, Argo CD and Rollouts, and observability. |
-| [clavis](https://github.com/patterncatalyst/clavis) | Umbrella | This tutorial, the presentation, and the scripts that drive the walkthrough across the other three. |
+`clavis-java` holds the Quarkus service, its Shipwright build and the Tekton pipeline. `clavis-python` holds the FastAPI service and the offline build. `clavis-gitops` holds everything the cluster runs: operators, signing, RHACS policy, Argo CD and observability. `clavis` holds this site, the demo scripts and the presentation. You clone all four in [Start here]({{ '/docs/start-here/' | relative_url }}).
 
-The two build repos are the runnable examples. The tutorial chapters point at their files by path rather than copying code into this site.
+The modules point at files in these repos by path rather than copying code into this site.
 
 ## The two trust boundaries
 
@@ -69,7 +65,6 @@ This is also why a merged fix does not close the loop. A merge proves that sourc
 
 The gate in stage 5 also fails closed. A scan that errors or cannot reach its data produces no passing result, so the image is not emitted. An unknown state is treated the same as a failing one.
 
-The fragile parts are the transfer gate and the cluster side. The transfer gate between the lanes is a stub at this point: it shows the shape of the check but does not yet define a vetted bundle format. The cluster-side stages have not been run on a live cluster. [What runs where]({% raw %}{{ '/docs/02-what-runs-where/' | relative_url }}{% endraw %}) separates what has been shown from what has not.
 
 ## What you learned
 
@@ -78,7 +73,7 @@ The fragile parts are the transfer gate and the cluster side. The transfer gate 
 - The two trust boundaries are connected versus air-gapped, and source versus desired state.
 - Every stage hands off by digest so earlier evidence still describes what runs.
 
-Next, [What runs where]({% raw %}{{ '/docs/02-what-runs-where/' | relative_url }}{% endraw %}) sorts the claims in this loop into what a laptop cluster can prove and what needs a FIPS-enabled one.
+Next, [What runs where]({{ '/docs/what-runs-where/' | relative_url }}) sorts the claims in this loop into what a laptop cluster can prove and what needs a FIPS-enabled one.
 
 ## For deeper coverage
 
@@ -86,7 +81,3 @@ Next, [What runs where]({% raw %}{{ '/docs/02-what-runs-where/' | relative_url }
 - The SLSA specification at slsa.dev for the provenance levels the signing stage works toward.
 - The Shipwright documentation at shipwright.io for the build abstraction used in both lanes.
 - The Tekton Chains documentation at tekton.dev for how signing attaches to pipeline results.
-
----
-
-*Verification status: <span class="status status--unverified">unverified</span>. This chapter is a design description. Confirm the loop by running the full path on a cluster and checking that the digest recorded in the GitOps commit is the digest the scanner re-checks as clean.*

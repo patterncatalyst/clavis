@@ -5,6 +5,9 @@ order: 0
 
 # clavis tutorial — r00 build contract
 
+> Superseded 2026-12-22 by `workshop-plan.md` (hands-on modules, new order
+> and `/docs/<slug>/` URLs). The file names and URLs below are the r00 layout.
+
 Internal iteration plan and the shared contract every content executor follows.
 `output: false` — not published. Do not put reader-facing prose here.
 
