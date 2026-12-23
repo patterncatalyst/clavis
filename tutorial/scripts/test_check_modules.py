@@ -1,9 +1,13 @@
 #!/usr/bin/env python3
 """Cases for the Liquid-in-code check. Run: python3 scripts/test_check_modules.py"""
+import contextlib
+import io
 import pathlib
 import sys
+import tempfile
 
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
+import check_modules  # noqa: E402
 from check_modules import unescaped_liquid_in_code  # noqa: E402
 
 CASES = {
@@ -20,6 +24,31 @@ CASES = {
 }
 
 
+PAGE = "---\ntitle: x\n---\n"
+MODULE = ("---\ntitle: x\norder: 1\npart: p\ndescription: d\npermalink: /x/\n"
+          "kind: concept\nstatus: in-progress\n---\nbody\n")
+
+
+def collections_are_scanned() -> int:
+    """main() fails on Liquid in code in a rendered collection outside _docs."""
+    failed = 0
+    for where in ("_demos/x.md", "_example_pages/x.md", "_parts/x.md", "x.md"):
+        with tempfile.TemporaryDirectory() as tmp:
+            site = pathlib.Path(tmp)
+            (site / "_docs").mkdir()
+            (site / "_docs" / "01.md").write_text(MODULE)
+            page = site / where
+            page.parent.mkdir(exist_ok=True)
+            page.write_text(PAGE + "```\n{{.Digest}}\n```\n")
+            sys.argv = ["check_modules.py", str(site / "_docs")]
+            with contextlib.redirect_stdout(io.StringIO()):
+                rc = check_modules.main()
+            if rc != 1:
+                print(f"FAIL Liquid in code in {where} was not reported")
+                failed = 1
+    return failed
+
+
 def main() -> int:
     failed = 0
     for name, (text, want) in CASES.items():
@@ -27,6 +56,7 @@ def main() -> int:
         if got != want:
             print(f"FAIL {name}: {got} findings, want {want}")
             failed = 1
+    failed |= collections_are_scanned()
     print("liquid check cases OK" if not failed else "liquid check cases FAILED")
     return failed
 

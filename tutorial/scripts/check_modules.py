@@ -4,7 +4,8 @@
 Hands-on modules (front matter `kind: module`) need: Why this matters,
 Learning objectives, at least one diagram, at least one `## Step`, a
 Checkpoint, no more than two tables, and no "Verification status" section.
-Every page: no {{ or {% in fenced or inline code outside {% raw %}.
+Every page, and the other rendered Markdown (_demos, _example_pages, _parts,
+root *.md): no {{ or {% in fenced or inline code outside {% raw %}.
 Concept chapters (`kind: concept`) need Why this matters and a diagram.
 `status: in-progress` pages are skipped; they must not be linked as finished.
 
@@ -120,15 +121,28 @@ def check(path: pathlib.Path) -> list[str]:
     return problems
 
 
+# Other Markdown that Jekyll renders: Liquid check only, no spine.
+# (.html pages are Liquid templates on purpose and have no Markdown code.)
+RENDERED = ("_demos/*.md", "_example_pages/*.md", "_parts/*.md", "*.md")
+
+
 def main() -> int:
     docs = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else "_docs")
+    site = docs.parent
     failed = 0
     for path in sorted(docs.glob("*.md")):
         for p in check(path):
             print(f"{path}: {p}")
             failed = 1
+    others = sorted({p for pattern in RENDERED for p in site.glob(pattern)} - {site / "README.md"})
+    for path in others:
+        _, body = front_matter(path.read_text(encoding="utf-8"))
+        for line in unescaped_liquid_in_code(body):
+            print(f"{path}: Liquid in a code block without {{% raw %}}: {line}")
+            failed = 1
     if not failed:
-        print(f"module spine OK ({len(list(docs.glob('*.md')))} pages)")
+        print(f"module spine OK ({len(list(docs.glob('*.md')))} pages); "
+              f"Liquid in code OK ({len(others)} other pages)")
     return failed
 
 
