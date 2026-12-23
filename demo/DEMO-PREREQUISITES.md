@@ -9,7 +9,7 @@ been run end to end yet; this page lists what the run needs.
 |---|---|---|
 | CPU | 12 vCPU | Builds, the scanner, GitOps and observability share one node |
 | RAM | 32 GB for CRC | StackRox Central and Scanner are the largest consumers |
-| Disk | 200 GB | Registry, package mirror, object store and image layers |
+| Disk | 200 GB | Registry, package mirror and image layers |
 
 You need a Red Hat pull secret from the OpenShift Local download page. Pass it
 to `crc start` when prompted. Keep the file out of the repo.

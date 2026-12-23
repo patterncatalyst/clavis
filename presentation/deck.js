@@ -192,11 +192,11 @@ divider("07", "The walkthrough demo", "One scripted run of the whole loop from a
   addContentTitle(s, "DEMO · STEP 01", "Bring up the cluster");
   addBullets(s, [
     "Starts or confirms a single CRC node and installs the operators at pinned versions.",
-    "Creates the build, delivery, and scanning namespaces, plus the registry, package mirror, and object store.",
+    "Creates the build, delivery, and scanning namespaces, plus the registry and package mirror.",
     "Generates the Chains signing key with openssl and creates the roxctl token Secret; no value is printed.",
     "Watch for each operator reaching Succeeded and Central reporting a recent offline vulnerability database.",
   ], { fontSize: 17 });
-  addNotes(s, "CRC is already running from the day-before checklist, so this step confirms and shows rather than starting cold. Show the node, the operators at Succeeded, and the in-cluster registry, mirror, and object store. Check that the two Secrets exist by name, and never print their values. Say that everything is pinned, so what you see is what the tutorial installs. If the cluster is cold, do not wait on it live; show the operator list and move on. The label for this step is CRC-provable.");
+  addNotes(s, "CRC is already running from the day-before checklist, so this step confirms and shows rather than starting cold. Show the node, the operators at Succeeded, and the in-cluster registry and package mirror. Check that the two Secrets exist by name, and never print their values. Say that everything is pinned, so what you see is what the tutorial installs. If the cluster is cold, do not wait on it live; show the operator list and move on. The label for this step is CRC-provable.");
 }
 
 {

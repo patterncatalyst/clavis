@@ -148,7 +148,7 @@ Show the six-step table and the two deferred confirmations before leaving the sl
 
 **Follows:** Orientation and Foundations. **Label:** CRC-provable.
 
-CRC is already running from the day-before checklist, so this step confirms and shows rather than starts from cold. Show the node, the operators at Succeeded, and the in-cluster registry, mirror, and object store. Say: "Everything is pinned, so what you see is what the tutorial installs."
+CRC is already running from the day-before checklist, so this step confirms and shows rather than starts from cold. Show the node, the operators at Succeeded, and the in-cluster registry and package mirror. Say: "Everything is pinned, so what you see is what the tutorial installs."
 
 If the cluster is cold, do not wait on it live. Show the operator list and move on.
 
