@@ -24,7 +24,7 @@ The scan gate and the signature are only claims until the cluster acts on them. 
 
 ## Before you start
 
-Finish [Sign with Tekton Chains]({{ '/docs/sign-with-chains/' | relative_url }}); its checkpoint must pass. Run from the GitOps repo:
+Finish [Sign with Tekton Chains]({{ '/docs/sign-with-chains/' | relative_url }}); its checkpoint must pass, and it removes that module's registry session. Run from the GitOps repo:
 
 ```bash
 cd "$CLAVIS_HOME/clavis-gitops"

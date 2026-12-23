@@ -24,7 +24,7 @@ A signature says which key signed an image, not whether the image is safe to run
 
 ## Before you start
 
-Finish [Run the Java pipeline]({{ '/docs/run-the-java-pipeline/' | relative_url }}) so the cluster holds a gated image, and have `roxctl` 5.0.2 and `jq` from [Start here]({{ '/docs/start-here/' | relative_url }}). Central's vulnerability data must be loaded; if the [Bootstrap the platform]({{ '/docs/bootstrap-the-platform/' | relative_url }}) checkpoint reported `the matcher is not initialized`, wait for it to pass first.
+Finish [Run the Java pipeline]({{ '/docs/run-the-java-pipeline/' | relative_url }}) so the cluster holds a gated image, and the checkpoint of [SBOM with Syft]({{ '/docs/generate-the-sbom/' | relative_url }}) so its registry session is gone, and have `roxctl` 5.0.2 and `jq` from [Start here]({{ '/docs/start-here/' | relative_url }}). Central's vulnerability data must be loaded; if the [Bootstrap the platform]({{ '/docs/bootstrap-the-platform/' | relative_url }}) checkpoint reported `the matcher is not initialized`, wait for it to pass first.
 
 ## Step 1: Confirm the gate is armed
 

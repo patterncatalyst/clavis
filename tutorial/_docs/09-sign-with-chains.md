@@ -24,7 +24,7 @@ The signature is what later stages trust: admission refuses images without one, 
 
 ## Before you start
 
-Finish [Run the Java pipeline]({{ '/docs/run-the-java-pipeline/' | relative_url }}). You need `cosign`, `openssl` and `jq` from [Start here]({{ '/docs/start-here/' | relative_url }}).
+Finish [Run the Java pipeline]({{ '/docs/run-the-java-pipeline/' | relative_url }}), and the checkpoint of [The scan gate]({{ '/docs/scan-gate/' | relative_url }}) so its session directory is gone. You need `cosign`, `openssl` and `jq` from [Start here]({{ '/docs/start-here/' | relative_url }}).
 
 ## Step 1: Read the Chains settings
 

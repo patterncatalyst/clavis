@@ -28,7 +28,7 @@ Finish [Run the Java pipeline]({{ '/docs/run-the-java-pipeline/' | relative_url 
 
 ## Step 1: Open a registry session
 
-The registry inside the cluster is reached from your workstation through its default route. Put the CA and a login in a fresh directory, so nothing is written to your global container configuration. On Linux the directory goes under `$XDG_RUNTIME_DIR`, which is memory-backed, and the `trap` removes it when the shell exits:
+The registry inside the cluster is reached from your workstation through its default route. Put the CA and a login in a fresh directory, so nothing is written to your global container configuration. On Linux the directory goes under `$XDG_RUNTIME_DIR`, which is memory-backed; on macOS it goes under `$TMPDIR`, on disk. Either way the `trap` removes it when the shell exits:
 
 {% raw %}
 ```bash
@@ -49,7 +49,7 @@ Expected output (the directory name differs):
 Saved credentials for default-route-openshift-image-registry.apps-crc.testing into /run/user/1000/clavis.Kq3v9xYb2F/config.json
 ```
 
-`oc registry login` stores your current `oc` token in that file. Logged in as `kubeadmin`, that is a cluster-admin token valid for about a day, not a registry-only credential, which is why it goes in a directory only you can read (`mktemp -d` creates it mode 0700) and never in `~/.docker`. `$o` passes the CA and the login to every `oras` command below, and TLS stays verified against the cluster's own ingress CA. The checkpoint removes the directory.
+`oc registry login` stores your current `oc` token in that file. Logged in as `kubeadmin`, that is a cluster-admin token valid for about a day, not a registry-only credential, which is why it goes in a directory only you can read (`mktemp -d` creates it mode 0700) and never in `~/.docker`. `$o` passes the CA and the login to every `oras` command below, and TLS stays verified against the cluster's own ingress CA. The checkpoint removes the directory; run it even if you stop early, because the next module's session replaces this `trap`.
 
 ## Step 2: Find the SBOM for the digest
 
