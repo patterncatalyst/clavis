@@ -73,7 +73,51 @@ def workstation_and_cluster():
     g.emit("workstation-and-cluster", 1180, 390, bands=bands, nodes=nodes, edges=edges)
 
 
-SPECS = {"lane-inputs": lane_inputs, "workstation-and-cluster": workstation_and_cluster}
+def tag_and_digest():
+    bands = [
+        {"x": 20, "y": 40, "w": 960, "h": 140, "label": "registry.access.redhat.com/ubi10/openjdk-25: every build is a new manifest", "fill": "#fafafa"},
+    ]
+    nodes = [
+        {"x": 40, "y": 80, "w": 220, "h": 70, "style": "ghost", "lines": ["Earlier builds", "each with its own digest"]},
+        {"x": 330, "y": 80, "w": 280, "h": 70, "style": "box", "lines": ["Build of 2026-12-20", "sha256:9b2952a5..."]},
+        {"x": 680, "y": 80, "w": 280, "h": 70, "style": "box", "lines": ["Build of 2026-12-22", "sha256:3ba803c8..."]},
+        {"x": 290, "y": 240, "w": 360, "h": 70, "style": "accent", "lines": ["Containerfile pin", "openjdk-25:1.24@sha256:9b2952a5..."]},
+        {"x": 700, "y": 240, "w": 240, "h": 70, "style": "muted", "lines": ["Tag 1.24", "moved on each rebuild"]},
+    ]
+    edges = [
+        {"x1": 470, "y1": 240, "x2": 470, "y2": 150, "amber": True, "label": "fixed"},
+        {"x1": 820, "y1": 240, "x2": 820, "y2": 150, "label": "moves"},
+        {"x1": 260, "y1": 115, "x2": 330, "y2": 115},
+        {"x1": 610, "y1": 115, "x2": 680, "y2": 115},
+    ]
+    g.emit("tag-and-digest", 1000, 330, bands=bands, nodes=nodes, edges=edges)
+
+
+def openssl_boundary():
+    bands = [
+        {"x": 20, "y": 40, "w": 460, "h": 290, "label": "pip install cryptography (manylinux wheel)", "fill": "#fafafa"},
+        {"x": 520, "y": 40, "w": 460, "h": 290, "label": "--no-binary cryptography (built from the sdist)", "fill": "#fafafa"},
+        {"x": 540, "y": 210, "w": 420, "h": 100, "label": "RHEL OpenSSL: the validated module", "fill": "#fff8ef"},
+    ]
+    nodes = [
+        {"x": 60, "y": 90, "w": 380, "h": 70, "style": "box", "lines": ["cryptography/_rust.abi3.so", "site-packages"]},
+        {"x": 60, "y": 220, "w": 380, "h": 70, "style": "muted", "lines": ["OpenSSL linked inside the .so", "outside the validated boundary"]},
+        {"x": 560, "y": 90, "w": 380, "h": 70, "style": "box", "lines": ["cryptography/_rust.abi3.so", "compiled against openssl-devel"]},
+        {"x": 560, "y": 245, "w": 380, "h": 50, "style": "accent", "lines": ["/usr/lib64/libcrypto.so.3 (openssl-libs RPM)"]},
+    ]
+    edges = [
+        {"x1": 250, "y1": 160, "x2": 250, "y2": 220, "label": "static copy"},
+        {"x1": 860, "y1": 160, "x2": 860, "y2": 245, "amber": True, "label": "dynamic link"},
+    ]
+    g.emit("openssl-boundary", 1000, 350, bands=bands, nodes=nodes, edges=edges)
+
+
+SPECS = {
+    "lane-inputs": lane_inputs,
+    "workstation-and-cluster": workstation_and_cluster,
+    "tag-and-digest": tag_and_digest,
+    "openssl-boundary": openssl_boundary,
+}
 
 if __name__ == "__main__":
     for name in sys.argv[1:] or SPECS:

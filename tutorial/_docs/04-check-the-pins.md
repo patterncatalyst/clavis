@@ -1,124 +1,186 @@
 ---
-title: "Survey and pins"
-description: "The pin discipline behind clavis (latest upstream, pinned exactly, images by digest) and the actual version and digest tables from both build repos."
+title: "Check the pins"
+description: "Find every base image and tool image pin in the two build repos, compare a pin with where its tag points today, and run the checks that reject an unpinned image."
 duration: 25 minutes
 order: 4
 part: "Platform"
-label: "Chapter"
-kind: concept
+label: "Module"
+kind: module
 permalink: /docs/check-the-pins/
 ---
 
-## Learning objectives
-
-By the end of this chapter you can:
-
-- State the pin discipline and the reason for each of its three rules.
-- Read the tool, scanner, and image tables from each repo's `docs/SURVEY.md`.
-- Explain why a tag names a moving target and a digest names exact bytes.
-- Tell which pins are confirmed and which are still waiting on a live cluster.
-
-## Diagram
-
-{% include excalidraw.html file="four-repos" alt="The four clavis repos: clavis-java on the connected side, clavis-python on the air-gapped side, clavis-gitops as shared delivery, and the clavis umbrella. Each build repo carries its own SURVEY.md with the same pin tables." caption="Figure 3.1: Each build repo records its pins in docs/SURVEY.md" %}
-
 ## Why this matters
 
-The remediation loop (see [the first chapter]({{ '/docs/the-remediation-loop/' | relative_url }})) only works if "the image we scanned" and "the image we deployed" are provably the same bytes. That property starts here. Before any code runs, the project fixes exactly which tools and base images it builds from and records them where a script can check them.
+The remediation loop only works if the image the scanner checked and the image the cluster runs are the same bytes. That property starts before any build: every base image and every pipeline tool image is named by its digest, the SHA-256 of its manifest. A tag is a pointer the registry owner can move. In this module you find those pins, watch a tag drift away from one, and run the check that fails the build when a pin is missing.
 
-The survey is the first artifact in each build repo: [clavis-java/docs/SURVEY.md](https://github.com/patterncatalyst/clavis-java/blob/main/docs/SURVEY.md) and [clavis-python/docs/SURVEY.md](https://github.com/patterncatalyst/clavis-python/blob/main/docs/SURVEY.md). This chapter reads both.
+{% include excalidraw.html file="tag-and-digest" alt="Red Hat publishes a new manifest of the openjdk-25 image on every rebuild, each with its own digest. The Containerfile pin points at the build of 2026-12-20 by digest and stays there. The tag 1.24 moved to the build of 2026-12-22." caption="Figure 4.1: The pin names one build; the tag follows the newest one" %}
 
-## The pin discipline
+## Learning objectives
 
-Three rules, each with its reason.
+- Find the base image pins in both Containerfiles and the tool image pins in the Tekton tasks.
+- Resolve a tag to its current digest with `skopeo` and compare it with the pin.
+- Run the Containerfile check and watch it reject a tag-only `FROM`.
+- Confirm that every Python dependency in the lock carries a hash.
 
-1. **Track the latest upstream release.** Older pins accumulate known CVEs, and a remediation project that starts on stale versions is chasing its own tail. When a newer version of a tool or base exists, move up to it. Do not relax a pin to dodge an incompatibility without understanding it first.
-2. **Pin exactly, never by range.** A range such as `>=1.2` lets two builds on different days resolve different code. An exact version makes a rebuild reproduce the earlier result, and makes a change to the pin a visible diff.
-3. **Reference images by digest.** A tag is a pointer the registry owner can move. A digest is the SHA-256 of the image manifest, so it names exact content. Every image reference carries `@sha256:...`. Where a tag appears beside the digest, it is only a human-readable hint, and the registry resolves the digest. The Containerfiles go further and omit the tag, so the survey is where the human-readable name lives.
+## Before you start
 
-The cost of the third rule is that digests are unreadable and need tooling to update. clavis accepts that cost and relies on a dependency bot to propose digest bumps as reviewable pull requests.
+You need the four repos under `$CLAVIS_HOME` and `skopeo` on your `PATH`, both from [Start here]({{ '/docs/start-here/' | relative_url }}). The images live on `registry.access.redhat.com`, which serves them without a login. No cluster is needed for this module.
 
-## How it works
+## Step 1: Read the base image pins
 
-### The environment
-
-Both SURVEY files record the same workstation environment, verified on 2026-12-16:
-
-| Tool | Pin |
-|---|---|
-| CRC (OpenShift Local) | 2.65.0 |
-| OpenShift | 5.0.0 (Kubernetes 1.36, RHCOS on RHEL 10.2) |
-| `oc` | 5.0.4 |
-| `tkn` | 0.31.1 |
-| `opc` | 1.11.0 |
-| `argocd` | 3.6.7 |
-| `shp` (Shipwright CLI) | 0.20.0 |
-| `roxctl` | deferred |
-
-`roxctl` is the one blank, and the blank is deliberate. The scanner CLI must match the version of the StackRox Central it talks to, and Central only exists once a cluster and StackRox are running. Installing a guess now would create exactly the version skew the pin is meant to prevent. The pin is recorded when Central is up.
-
-### Scanner and build engine
-
-| Role | Pin | Notes |
-|---|---|---|
-| Scanner | Upstream StackRox 5.0.2 | RHACS is the documented production swap. Scanner V4 is the only scanner, because the legacy V2 scanner is removed in this release. |
-| Build engine | Upstream Shipwright Builds operator and `shp` 0.20.0 | The OpenShift Builds operator is the documented production swap. |
-
-Scanner V4 matters to the design because it reads language package metadata directly: Python `dist-info` and `egg-info`, and Java `MANIFEST.MF`. That is how it sees dependencies inside an image that the OS package database does not list.
-
-### Image pins
-
-The four base images, identical in both SURVEY files:
-
-| Role | Image | Digest |
-|---|---|---|
-| Build base | `registry.access.redhat.com/ubi10/ubi:10.3` | `sha256:7494c76b006644073236523ae5c1f5fb45755746848438ea614460fab0094767` |
-| Python runtime | `registry.access.redhat.com/ubi10/python-314-minimal:10.3` | `sha256:a855d75519bd86810b7ae14b12002388e300c14902a9355cac77dacfbd9635b7` |
-| OpenJDK builder | `registry.access.redhat.com/ubi10/openjdk-25:1.24` | `sha256:9b2952a5c28173a7017aeeb78ee69f97846f8d0967d1fe704362b254913d91b6` |
-| OpenJDK runtime | `registry.access.redhat.com/ubi10/openjdk-25-runtime:1.24` | `sha256:21c2251e4f3a405eaed17b50a4d844b4d8603bd56c6ccd4023bea844a0048827` |
-
-Read the table against the multi-stage pattern. Each lane has a fuller image to build in and a smaller one to run in. Java builds on `openjdk-25` and runs on `openjdk-25-runtime`. Python builds against `ubi` and runs on `python-314-minimal`. The runtime images carry no compilers or build tools, which keeps the deployed surface small. [The Quarkus service and UBI image]({{ '/docs/build-the-quarkus-image/' | relative_url }}) walks the Java Containerfile, and [the FastAPI service]({{ '/docs/fastapi-and-openssl/' | relative_url }}) walks the Python one.
-
-### Tool images in the pipelines
-
-The four base images are not the only digests. The Tekton tasks pull tool images, and each is pinned by digest too: Syft (v1.58.0) for the SBOM and ORAS (v1.5.0) to attach it, both rebuilt on UBI 10 from `clavis-gitops/tools/`; Red Hat `roxctl` 5.0.2 for the scan gate; Red Hat `ose-cli` 4.22 for the BuildRun steps; and `ubi-minimal` 10.3 for the emit step. The Shipwright build strategies pin their builder image the same way. The reason is the same as for base images: a pipeline step that pulled a moving tag would change what scans and signs the image without any commit saying so.
-
-This resolves an apparent conflict in the table above. The workstation `roxctl` is deferred, but the scan-gate task already runs a pinned `roxctl` 5.0.2 image, matching the StackRox pin. The deferred item is the local CLI, which has to be matched against a running Central before it is installed.
-
-### One resolved question
-
-The Python lane needs Python 3.14 from the UBI 10 stream. The survey checked and found it generally available as `ubi10/python-314-minimal`, tracking the 10.2 and 10.3 releases, which also matches the RHEL 10.2 base of OpenShift 5. The earlier assumption of a 10.1 base is superseded by this. There is no fallback to an older Python, and the project would have stopped to ask rather than downgrade silently.
-
-### uv
-
-`uv` manages the Python environment and lock. It is installed locally, and its exact version is pinned in the lockfile of each repo rather than in the survey. The lock is fully hashed, which [Building with no network]({{ '/docs/transfer-gate-and-offline-build/' | relative_url }}) depends on.
-
-## What is still open
-
-The SURVEY files end with a to-do that marks the edge of what has been confirmed:
-
-```text
-TODO(verify-on-cluster): operator CSV channels
-  OpenShift Pipelines, Shipwright, Argo CD/GitOps,
-  Argo Rollouts, StackRox, OpenTelemetry
+```bash
+cd "$CLAVIS_HOME"
+grep -H '^FROM' clavis-java/Containerfile clavis-python/Containerfile | cut -c1-110
 ```
 
-Operator channels are only visible from a running cluster. The command that fills them in is `oc get packagemanifest <name> -o jsonpath='{.status.channels}'`, run once per operator on the live cluster, with the result recorded in the survey. Until then, the operator versions in `clavis-gitops` are intended pins, not confirmed ones. [Bootstrap the platform]({{ '/docs/bootstrap-the-platform/' | relative_url }}) picks this up.
+Expected output:
 
-The pins above are also static facts. They record what was installed and what the registry reported on the survey date. They do not show the images build and run together, which is what the later chapters exercise.
+```text
+clavis-java/Containerfile:FROM registry.access.redhat.com/ubi10/openjdk-25:1.24@sha256:9b2952a5c28173a7017aeeb
+clavis-java/Containerfile:FROM registry.access.redhat.com/ubi10/openjdk-25-runtime:1.24@sha256:21c2251e4f3a405
+clavis-python/Containerfile:FROM registry.access.redhat.com/ubi10/ubi@sha256:7494c76b006644073236523ae5c1f5fb4
+clavis-python/Containerfile:FROM registry.access.redhat.com/ubi10/python-314-minimal@sha256:a855d75519bd86810b
+```
 
-## What you learned
+Each lane builds in a fuller image and runs in a smaller one: Java builds on `openjdk-25` and runs on `openjdk-25-runtime`; Python builds on `ubi` and runs on `python-314-minimal`. Every line ends in `@sha256:`, so the registry resolves the digest and ignores the tag. The Java lines keep the tag `1.24` in front of the digest as a hint: it tells a reader, and the Renovate configuration in `clavis-java/renovate.json`, which release stream the pin follows. The Python lines have no tag, so Renovate's regex does not match them and their pins are bumped by hand for now. Each repo's `docs/SURVEY.md` records the same pins with their full digests.
 
-- The discipline is latest upstream, exact pins, and images by digest, because a digest names bytes and a tag names a pointer.
-- The environment, scanner, build engine, and four base images are fixed in each repo's `docs/SURVEY.md`.
-- `roxctl` and the operator channels are unpinned until a cluster exists to match them against.
-- Every lane builds on a fuller UBI image and runs on a smaller one.
+## Step 2: Ask the registry where the tag points now
 
-Next, [The Quarkus service and UBI image]({{ '/docs/build-the-quarkus-image/' | relative_url }}) starts the connected Java lane by building against these pins.
+{% raw %}
+```bash
+skopeo inspect --format '{{.Digest}}' docker://registry.access.redhat.com/ubi10/openjdk-25:1.24
+```
+{% endraw %}
+
+Output on 2026-12-22:
+
+```text
+sha256:3ba803c810095f169ed5bc854e5e875f5cde5676f53b897a9aff66d450e3a682
+```
+
+That is not the pinned `9b2952a5...`. Red Hat rebuilds its images as errata ship and moves the tag to each new build, so your output is probably a third digest. A Containerfile that said `FROM ...openjdk-25:1.24` would have built on different bytes on 2026-12-20 and 2026-12-22, with no commit to show it.
+
+## Step 3: See what changed between the two
+
+Read the pinned digest from the Containerfile and compare its build labels with the tag's:
+
+{% raw %}
+```bash
+pin=$(grep -oE 'openjdk-25:1.24@sha256:[0-9a-f]{64}' clavis-java/Containerfile | cut -d@ -f2)
+for ref in "openjdk-25@${pin}" openjdk-25:1.24; do
+  skopeo inspect --format '{{index .Labels "build-date"}}  {{index .Labels "release"}}' \
+    "docker://registry.access.redhat.com/ubi10/${ref}"
+done
+```
+{% endraw %}
+
+Expected output (the second line is whatever the tag points at when you run it):
+
+```text
+2026-12-20T22:30:15Z  1797496997
+2026-12-22T23:22:33Z  1797938795
+```
+
+Same version, `1.24`, two builds two days apart. If the pin has been bumped since this page was written, both lines may show the same build; if Red Hat has since removed the old manifest from the registry, the first line is a `manifest unknown` error instead. Moving the pin to the newer build is a one-line change to the digest, and for the Java lane it arrives as a Renovate pull request that goes through the same review and pipeline as a code change. The runtime stage also runs `microdnf upgrade` so packages Red Hat fixed after the pinned build still reach the image; the SBOM in [SBOM with Syft]({{ '/docs/generate-the-sbom/' | relative_url }}) records exactly which ones.
+
+## Step 4: Run the Containerfile check
+
+```bash
+"$CLAVIS_HOME/clavis-java/scripts/verify-image.sh"
+```
+
+Expected output:
+
+```text
+OK
+```
+
+The script requires that every `FROM` is a `registry.access.redhat.com/ubi10/` image with a 64-character digest, that the build is multi-stage, and that the TLS named-group setting from [Build the Quarkus image]({{ '/docs/build-the-quarkus-image/' | relative_url }}) is present without an ML-KEM group. CI runs it on every pull request to `clavis-java`.
+
+## Step 5: Check the pipeline tool images
+
+The Tekton tasks pull tool images for the BuildRun steps, the SBOM and the scan gate. Count any registry reference without a digest, then list the pinned ones:
+
+```bash
+grep -hE '^[[:space:]]*(image|default):.*(registry|svc:5000)' \
+  clavis-java/tekton/tasks/*.yaml clavis-python/tekton/*.yaml | grep -vc '@sha256:'
+grep -hoE '(registry|image-registry)[^ ]*@sha256:' \
+  clavis-java/tekton/tasks/*.yaml clavis-python/tekton/*.yaml | sort | uniq -c
+```
+
+Expected output:
+
+```text
+0
+      1 image-registry.openshift-image-registry.svc:5000/clavis-tools/oras@sha256:
+      2 image-registry.openshift-image-registry.svc:5000/clavis-tools/syft@sha256:
+      2 registry.access.redhat.com/ubi10/ubi-minimal:10.3@sha256:
+      2 registry.redhat.io/advanced-cluster-security/rhacs-roxctl-rhel9@sha256:
+      4 registry.redhat.io/openshift4/ose-cli-rhel9@sha256:
+```
+
+Zero unpinned references. `ose-cli` runs the BuildRun steps, `rhacs-roxctl` runs the scan gate, and `ubi-minimal` runs the emit step. Syft and ORAS are rebuilt on UBI inside your cluster from `clavis-gitops/tools/` during [Bootstrap the platform]({{ '/docs/bootstrap-the-platform/' | relative_url }}), so their pins point at the cluster's internal registry. A tool image pulled by tag could change what scans or signs the application without a commit saying so, which is the same risk as a moving base image.
+
+## Step 6: Check the Python lock
+
+The air-gapped lane installs from `uv.lock`, and every file it downloads must match a hash in that lock:
+
+```bash
+cd "$CLAVIS_HOME/clavis-python"
+grep -c '^\[\[package\]\]' uv.lock
+grep -c 'hash = "sha256:' uv.lock
+uv export --frozen --no-dev --no-emit-project --format requirements-txt | grep -A3 '^cryptography=='
+```
+
+Expected output:
+
+```text
+48
+406
+cryptography==51.0.1 \
+    --hash=sha256:0555f595f0c11827b2560d7f426cb8e7f149647fea4c51c459145864aca46d4c \
+    --hash=sha256:0cef2293d42372bff229bf460f4f54901f57bc5cfdd3ad22db5eae905e28fd1b \
+    --hash=sha256:17805e0fa1d90997b0841d4091e7f96b333af9ad5807f6dfee3ea2e630f5ed54 \
+```
+
+48 packages carry 406 hashes, one per published file (the source archive and each platform's wheel). `uv export` is the command the Containerfile runs to produce the requirements file that `uv pip install --require-hashes` reads; a file whose hash is not in the list is refused. [Build the FastAPI image]({{ '/docs/fastapi-and-openssl/' | relative_url }}) uses this file, and [Building with no network]({{ '/docs/transfer-gate-and-offline-build/' | relative_url }}) depends on it.
+
+## Try it: remove a pin
+
+Copy the Containerfile and its check into a scratch directory, strip the digest from the runtime `FROM`, and run the check against the copy:
+
+```bash
+t=$(mktemp -d)
+cp -r "$CLAVIS_HOME/clavis-java/Containerfile" "$CLAVIS_HOME/clavis-java/scripts" "$t"/
+sed -i 's#^\(FROM registry.access.redhat.com/ubi10/openjdk-25-runtime:1.24\)@sha256:[0-9a-f]*#\1#' "$t/Containerfile"
+"$t/scripts/verify-image.sh"; echo "exit=$?"
+rm -rf "$t"
+```
+
+Expected output:
+
+```text
+FAIL: FROM not UBI10-by-digest: FROM registry.access.redhat.com/ubi10/openjdk-25-runtime:1.24
+exit=1
+```
+
+On macOS, use `sed -i ''` in place of `sed -i`. The check names the line and fails, which is what stops the pull request in CI.
+
+## Checkpoint
+
+Back in `$CLAVIS_HOME`, steps 4 and 5 both pass:
+
+```bash
+cd "$CLAVIS_HOME"
+clavis-java/scripts/verify-image.sh && \
+  grep -hE '^[[:space:]]*(image|default):.*(registry|svc:5000)' clavis-java/tekton/tasks/*.yaml clavis-python/tekton/*.yaml | grep -vc '@sha256:'
+```
+
+The output is `OK` followed by `0`. Next, [Build the Quarkus image]({{ '/docs/build-the-quarkus-image/' | relative_url }}) builds the Java service on these pins.
 
 ## For deeper coverage
 
-- The OCI Image Specification at github.com/opencontainers/image-spec for what an image digest covers.
-- Red Hat's documentation of the Universal Base Image catalog for the image variants and their release streams.
-- The uv documentation at docs.astral.sh/uv for lockfiles and hash pinning.
-- *Software Supply Chain Security*, Cassie Crossley, O'Reilly, on dependency pinning as a control.
+- The OCI Image Specification (github.com/opencontainers/image-spec), the sections on manifests, image indexes and digests.
+- The `skopeo inspect` manual page, for reading manifests and labels without pulling an image.
+- The uv documentation (docs.astral.sh/uv) on `uv export` and hash-checking installs.
+- Cassie Crossley, *Software Supply Chain Security*, O'Reilly, on pinning dependencies as a supply-chain control.

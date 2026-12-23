@@ -4,6 +4,7 @@
 Hands-on modules (front matter `kind: module`) need: Why this matters,
 Learning objectives, at least one diagram, at least one `## Step`, a
 Checkpoint, no more than two tables, and no "Verification status" section.
+Every page: no {{ or {% in fenced or inline code outside {% raw %}.
 Concept chapters (`kind: concept`) need Why this matters and a diagram.
 `status: in-progress` pages are skipped; they must not be linked as finished.
 
@@ -39,9 +40,57 @@ def strip_code(body: str) -> str:
     return re.sub(r"^```.*?^```", "", body, flags=re.S | re.M)
 
 
+FENCE = re.compile(r"^\s*(`{3,}|~{3,})")
+LIQUID = re.compile(r"\{\{|\{%")
+INLINE_CODE = re.compile(r"(`+)(.+?)\1")
+
+
+def unescaped_liquid_in_code(body: str) -> list[str]:
+    """Code (fenced or inline) with {{ or {% outside a {% raw %} region.
+
+    Jekyll renders Liquid inside code too, so a Go template such as
+    --format '{{.Digest}}' silently becomes --format '' on the page.
+    Fences open with three or more backticks or tildes at any indent (list
+    items indent them) and close on the same character, at least as long.
+    """
+    found: list[str] = []
+    in_raw = False
+    fence: str | None = None
+    for line in body.splitlines():
+        # Drop raw regions that open and close on this line, then track the rest.
+        rest = re.sub(r"\{%-?\s*raw\s*-?%\}.*?\{%-?\s*endraw\s*-?%\}", "", line)
+        if re.search(r"\{%-?\s*endraw\s*-?%\}", rest):
+            in_raw = False
+            continue
+        if re.search(r"\{%-?\s*raw\s*-?%\}", rest):
+            in_raw = True
+            continue
+        m = FENCE.match(line)
+        if m:
+            mark = m.group(1)
+            if fence is None:
+                fence = mark
+            elif mark[0] == fence[0] and len(mark) >= len(fence) and not line.strip()[len(mark):].strip():
+                fence = None
+            continue
+        if in_raw:
+            continue
+        if fence is not None:
+            if LIQUID.search(line):
+                found.append(line.strip()[:80])
+        else:
+            for _, code in INLINE_CODE.findall(rest):
+                if LIQUID.search(code):
+                    found.append(f"`{code.strip()[:78]}`")
+    if in_raw:
+        found.append("{% raw %} is never closed")
+    return found
+
+
 def check(path: pathlib.Path) -> list[str]:
     meta, body = front_matter(path.read_text(encoding="utf-8"))
-    problems = []
+    problems = [f"Liquid in a code block without {{% raw %}}: {line}"
+                for line in unescaped_liquid_in_code(body)]
     for key in ("title", "order", "part", "description", "permalink", "kind"):
         if key not in meta:
             problems.append(f"front matter has no '{key}'")

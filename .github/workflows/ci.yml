@@ -36,6 +36,9 @@ jobs:
       - name: Module spine
         working-directory: tutorial
         run: python3 scripts/check_modules.py _docs
+      - name: Checker self-test
+        working-directory: tutorial
+        run: python3 scripts/test_check_modules.py
 
   ci-ok:
     if: always()
