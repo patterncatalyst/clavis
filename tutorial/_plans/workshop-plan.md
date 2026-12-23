@@ -101,8 +101,8 @@ E. Concept trims 15-19, Demos fold-in, then the deck.
 
 | Slice | State |
 |---|---|
-| A | done, committed locally (f5b0af3, 68bb053); review fixes pending commit |
-| B | in progress: fresh CRC 4.22.14 (2026-12-23); operators, infrastructure and StackRox steps 1-5 captured |
+| A | done, merged |
+| B | in progress: live run on CRC 4.22.14 complete (2026-12-23, captures 00-25); module 3 written from it (diagram platform-bootstrap-order); modules 6-10 next |
 | C | not started |
 | D | not started |
 | E | not started |

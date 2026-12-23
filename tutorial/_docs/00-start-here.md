@@ -75,7 +75,7 @@ Expected output (the lines this step set; your home directory appears in place o
 - memory                                : 32768
 ```
 
-The defaults (4 vCPUs, about 11 GB) start OpenShift but not the workshop: RHACS Central and its scanner, Tekton, Shipwright builds and Argo CD run side by side from module 3 on.
+The defaults (4 vCPUs, about 11 GB) start OpenShift but not the workshop: RHACS Central and its scanner, Tekton, Shipwright builds and Argo CD run side by side from [Bootstrap the platform]({{ '/docs/bootstrap-the-platform/' | relative_url }}) on.
 
 ## Step 3: Start the cluster
 
@@ -113,7 +113,7 @@ NAME      VERSION   AVAILABLE   PROGRESSING   SINCE   STATUS
 version   4.22.14   True        False         98d     Cluster version is 4.22.14
 ```
 
-`crc start` logs you in as `kubeadmin`, the cluster administrator, which the bootstrap in module 3 needs.
+`crc start` logs you in as `kubeadmin`, the cluster administrator, which [Bootstrap the platform]({{ '/docs/bootstrap-the-platform/' | relative_url }}) needs.
 
 ## Step 5: Install the command-line tools
 
