@@ -191,8 +191,10 @@ One fragile point remains. `emit-image` does not check that the gate passed; it 
 
 ```bash
 oc apply -k shipwright/
-oc apply -k tekton/
+../clavis-gitops/tools/with-tool-images.sh tekton/ | oc apply -f -
 ```
+
+The SBOM task's Syft and ORAS images are built on your cluster, so git names them without a digest. `with-tool-images.sh` adds the digests your cluster recorded, and admission refuses any other.
 
 Then create a `PipelineRun` that sets `git-revision` to a commit SHA and `central-endpoint` to `central.stackrox.svc:443`, and binds a `volumeClaimTemplate` for `sbom` and the `clavis-registry-auth` Secret for `dockerconfig`. The README has the exact workspace block. Watch with `tkn pipelinerun logs -f`. A healthy run ends with `built <repo>@sha256:...` from await, a `sha256-<hex>.sbom` tag beside the image, a clean gate table, and `emitted <repo>@<digest>`.
 

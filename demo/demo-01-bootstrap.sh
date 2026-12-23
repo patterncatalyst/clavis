@@ -2,8 +2,8 @@
 # ============================================================
 # Demo 1: Bootstrap OpenShift Local for the clavis stack
 # Starts CRC, installs the RHACS admission policy before the operators,
-# then the pinned operators, the namespaces and in-cluster infrastructure
-# (registry, package mirror, object store), the Chains signing key
+# then the pinned operators, the tool images built on the cluster, the
+# namespaces and in-cluster infrastructure (registry, package mirror), the Chains signing key
 # (generated from your own shell), the registry credentials
 # (infrastructure/registry-auth.sh), and RHACS offline (download-db,
 # checksum, oc apply -k stackrox, bootstrap.sh, verify-stackrox.sh).
@@ -69,13 +69,16 @@ run oc get csv -A
 PROVES "operators install from pinned versions, not from latest"
 pause "Press Enter to create namespaces and in-cluster infrastructure"
 
-step 4 "Namespaces, registry, package mirror, object store"
-info "The registry, a flat PyPI mirror and an object store stand in for the high-side network."
-run oc new-project "$CLAVIS_NS"
-run oc new-project "$CLAVIS_NS_HIGH"
-run oc apply --server-side --force-conflicts -k "$CLAVIS_HOME/clavis-gitops/infrastructure"
-run oc get pods -n "$CLAVIS_NS"
-PROVES "the simulated air-gap services run on one node"
+step 4 "Tool images, namespaces, registry, package mirror"
+info "The registry and a flat PyPI mirror stand in for the high-side network."
+info "syft, oras and pypiserver are built on this cluster at the checked-out clavis-gitops commit; their digests are recorded, and admission runs no other."
+GITOPS_REV="$(git -C "$CLAVIS_HOME/clavis-gitops" rev-parse HEAD 2>/dev/null || echo '<clavis-gitops commit>')"
+run oc apply -f "$CLAVIS_HOME/clavis-java/shipwright/clusterbuildstrategy-buildah.yaml"
+run oc apply -k "$CLAVIS_HOME/clavis-gitops/tools"
+run "$CLAVIS_HOME/clavis-gitops/tools/build-tools.sh" "$GITOPS_REV"
+apply_with_tool_images "$CLAVIS_HOME/clavis-gitops/infrastructure" --server-side --force-conflicts
+run oc get pods -n "$CLAVIS_NS_HIGH"
+PROVES "the tool images come from builds on this cluster, and the simulated air-gap services run on one node"
 
 step 5 "Provision the signing key"
 info "The key pair is generated into the cluster from your own shell. It is never written to the repo or pasted into a chat."

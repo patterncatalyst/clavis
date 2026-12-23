@@ -29,7 +29,7 @@ require_crc
 step 1 "Apply the Shipwright and Tekton resources"
 info "clavis-java carries the ClusterBuildStrategy, Build, Pipeline, Tasks and RBAC."
 run oc apply -k "$CLAVIS_HOME/clavis-java/shipwright"
-run oc apply -k "$CLAVIS_HOME/clavis-java/tekton"
+apply_with_tool_images "$CLAVIS_HOME/clavis-java/tekton"
 PROVES "the build and the pipeline are declarative cluster resources"
 
 step 2 "Start the pipeline on a pinned commit"

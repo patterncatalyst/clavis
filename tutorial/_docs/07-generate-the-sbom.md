@@ -46,7 +46,9 @@ The pipeline calls `clavis-syft-sbom` right after `await-buildrun`, passing two 
 
 Two parameters name the image: a repository with no tag and no digest, and a `sha256:` digest. They stay separate because the next step needs to join them as `repo@digest`. A tag is mutable. If the SBOM were generated for `repo:abc123` and someone retagged that name between steps, the inventory would describe a different image than the one that gets gated and signed. Digest addressing removes that gap: the SBOM, the scan, and the signature all point at the same bytes.
 
-The three remaining parameters are defaults you rarely change. `syft-image` and `oras-image` name UBI images built on the cluster from `clavis-gitops/tools/`, pinned by digest, so a rebuilt or replaced tag cannot change what runs in your pipeline. `plain-http` is the string `"false"` unless you are pointing at a non-TLS development registry. Tekton parameters are strings, which is why the boolean is quoted.
+The remaining parameter, `plain-http`, is the string `"false"` unless you are pointing at a non-TLS development registry. Tekton parameters are strings, which is why the boolean is quoted.
+
+The tool images are not parameters, so a PipelineRun cannot swap them. They are UBI images built on your cluster from `clavis-gitops/tools/`. Git names them without a digest, because each cluster's build produces its own; `clavis-gitops/tools/with-tool-images.sh` writes in the digests your cluster recorded when `tekton/` is applied, and an admission policy refuses any `clavis-tools` image that is not one of them.
 
 ## How the Task works
 
@@ -70,7 +72,7 @@ The `dockerconfig` workspace carries registry credentials. It is `readOnly` beca
 
 ```yaml
 - name: syft
-  image: $(params.syft-image)
+  image: image-registry.openshift-image-registry.svc:5000/clavis-tools/syft
   env:
     - name: DOCKER_CONFIG
       value: $(workspaces.dockerconfig.path)
@@ -91,7 +93,7 @@ Syft reads package databases and language manifests inside the image layers. For
 
 ```yaml
 - name: attach
-  image: $(params.oras-image)
+  image: image-registry.openshift-image-registry.svc:5000/clavis-tools/oras
   env:
     - name: DOCKER_CONFIG
       value: $(workspaces.dockerconfig.path)
@@ -119,7 +121,7 @@ Syft reads package databases and language manifests inside the image layers. For
 - **#B** The elided lines reject any other character or length.
 - **#C** The SBOM is pushed to the image's own repository under the tag `sha256-<hex>.sbom`.
 
-The tag is the link. `sha256-<hex>` is the image digest with the colon replaced, which is the convention cosign uses for its `.sig` and `.att` tags, so the signature, the attestation and the SBOM for one image sit side by side under predictable names. The image itself is not modified, so its digest does not change: storing an SBOM cannot invalidate anything already computed over the image. The `dev.clavis.sbom.subject` annotation records the full `repo@digest` inside the SBOM's manifest as well. It is a project key on purpose: `org.opencontainers.image.ref.name` names a tag inside an index, not the image an artifact describes.
+The tag is the link. `sha256-<hex>` is the image digest with the colon replaced, which is the convention cosign uses for its `.sig` and `.att` tags, so the signature, the attestation and the SBOM for one image sit side by side under predictable names. The image itself is not modified, so its digest does not change: storing an SBOM cannot invalidate anything already computed over the image. The `dev.clavis.sbom.subject` annotation records the full `repo@digest` inside the SBOM's manifest as well. It is a project key rather than `org.opencontainers.image.ref.name`, which names a tag inside an index, not the image an artifact describes.
 
 The OCI 1.1 way to link the two is a referrer, a manifest whose `subject` field points at the image, which `oras attach` creates. The OpenShift image registry has no referrers API, so `oras attach` falls back to a tag index that lists the referrers, and the registry rejects that index: every manifest it stores is recorded in an image stream, and an image stream requires a platform on each index entry. A plain manifest under a digest-derived tag is stored like any other image. On a registry with referrer support, `oras attach` is the tidier choice.
 
@@ -154,7 +156,7 @@ So in the Java lane the SBOM is stored in the registry beside the image, and in 
 
 ## Run it
 
-The task is applied with the rest of `tekton/` (`oc apply -k tekton/`) and runs as part of the PipelineRun. After a successful run the repository has a `sha256-<hex>.sbom` tag beside the image; `oras pull <repo>:sha256-<hex>.sbom` fetches the document. Feed it to any SPDX-aware tool to answer "does this image contain package X?".
+The task is applied with the rest of `tekton/` (`../clavis-gitops/tools/with-tool-images.sh tekton/ | oc apply -f -`) and runs as part of the PipelineRun. After a successful run the repository has a `sha256-<hex>.sbom` tag beside the image; `oras pull <repo>:sha256-<hex>.sbom` fetches the document. Feed it to any SPDX-aware tool to answer "does this image contain package X?".
 
 ## What you learned
 

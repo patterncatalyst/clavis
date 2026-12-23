@@ -22,8 +22,8 @@ Every later step needs the same base: a running cluster, pinned operators, a reg
 
 1. `crc start` and `oc login` as the admin user. Starts the single-node cluster.
 2. `oc apply -f operators/` with a pinned `startingCSV` per Subscription. Installs OpenShift Pipelines (with Shipwright), Red Hat Advanced Cluster Security (StackRox), and OpenShift GitOps with Argo Rollouts.
-3. `oc new-project` for the build, delivery, and scanning namespaces.
-4. `oc apply -k` for the internal registry, the package mirror, and the object store.
+3. The build strategy and `clavis-gitops/tools/`, then `tools/build-tools.sh`. Builds the syft, oras and pypiserver images on the cluster from UBI and records their digests.
+4. `tools/with-tool-images.sh infrastructure/ | oc apply -f -`. Creates the namespaces, the package mirror and the admission policies, with the recorded tool digests.
 5. A cosign key pair generated into the Chains namespace (`openshift-pipelines`) as `signing-secrets`. Chains signs with this key.
 6. `oc create secret generic stackrox-roxctl-token` with the Central API token. The scan gate reads it.
 7. `roxctl scanner upload-db` to load the offline vulnerability database.

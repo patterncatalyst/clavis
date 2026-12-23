@@ -91,6 +91,20 @@ run() {
     "$@"
 }
 
+# apply_with_tool_images <kustomize-dir> [oc apply flags...]: apply a directory
+# that names the cluster-built tool images (syft, oras, pypiserver). Git names
+# them without a digest; clavis-gitops tools/with-tool-images.sh adds the
+# digests tools/build-tools.sh recorded, and admission refuses any other.
+apply_with_tool_images() {
+    _dir=$1
+    shift
+    printf '%s  $ %s%s\n' "$BOLD" "clavis-gitops/tools/with-tool-images.sh $_dir | oc apply ${*:+$* }-f -" "$RESET"
+    if [ "$EXPLAIN" = "1" ]; then
+        return 0
+    fi
+    "$CLAVIS_HOME/clavis-gitops/tools/with-tool-images.sh" "$_dir" | oc apply "$@" -f -
+}
+
 # Each demo run of `tkn pipeline start` carries a unique label so later steps
 # read that run and no other: pass --labels "$(run_label "$id")" and look the
 # run up with run_name. tkn 0.31 `pipeline start --showlog` exits 0 when a run

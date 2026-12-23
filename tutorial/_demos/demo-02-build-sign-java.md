@@ -22,7 +22,7 @@ The connected lane builds clavis-java from UBI, gates it, and signs the image on
 
 ## What the script does
 
-1. `oc apply -k tekton/` in clavis-java. Loads the Build and the Pipeline.
+1. `oc apply -k shipwright/`, then `tekton/` through `clavis-gitops/tools/with-tool-images.sh`, in clavis-java. Loads the Build and the Pipeline, with the SBOM task pinned to the tool digests this cluster built.
 2. `tkn pipeline start clavis-java-build --showlog`. Runs the pipeline.
 3. `create-buildrun` and `await-buildrun`. Shipwright runs buildah and the wait task emits `BUILT_REPO` and `BUILT_SHA`.
 4. `syft-sbom` then `scan-gate`. Syft writes the SBOM, then `roxctl image check` decides.

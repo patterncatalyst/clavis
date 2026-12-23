@@ -81,7 +81,7 @@ Expected output (the second line is whatever the tag points at when you run it):
 2026-12-22T23:22:33Z  1797938795
 ```
 
-Same version, `1.24`, two builds two days apart. If the pin has been bumped since this page was written, both lines may show the same build; if Red Hat has since removed the old manifest from the registry, the first line is a `manifest unknown` error instead. Moving the pin to the newer build is a one-line change to the digest, and for the Java lane it arrives as a Renovate pull request that goes through the same review and pipeline as a code change. The runtime stage also runs `microdnf upgrade` so packages Red Hat fixed after the pinned build still reach the image; the SBOM in [SBOM with Syft]({{ '/docs/generate-the-sbom/' | relative_url }}) records exactly which ones.
+Same version, `1.24`, two builds two days apart. If the pin has been bumped since this page was written, both lines may show the same build; if Red Hat has since removed the old manifest from the registry, the first line is a `manifest unknown` error instead. Moving the pin to the newer build is a one-line change to the digest that goes through the same review and pipeline as a code change. `clavis-java/renovate.json` is written to raise that change for the Java lane, but Renovate does not run against these repositories yet, so today the bump is made by hand. The runtime stage also runs `microdnf upgrade` so packages Red Hat fixed after the pinned build still reach the image; the SBOM in [SBOM with Syft]({{ '/docs/generate-the-sbom/' | relative_url }}) records exactly which ones.
 
 ## Step 4: Run the Containerfile check
 
@@ -99,12 +99,14 @@ The script requires that every `FROM` is a `registry.access.redhat.com/ubi10/` i
 
 ## Step 5: Check the pipeline tool images
 
-The Tekton tasks pull tool images for the BuildRun steps, the SBOM and the scan gate. Count any registry reference without a digest, then list the pinned ones:
+The Tekton tasks pull tool images for the BuildRun steps, the SBOM and the scan gate. Red Hat publishes most of them, and those are pinned in git. Count any Red Hat reference without a digest, list the pinned ones, then list the images your cluster builds:
 
 ```bash
-grep -hE '^[[:space:]]*(image|default):.*(registry|svc:5000)' \
-  clavis-java/tekton/tasks/*.yaml clavis-python/tekton/*.yaml | grep -vc '@sha256:'
-grep -hoE '(registry|image-registry)[^ ]*@sha256:' \
+grep -hE '^[[:space:]]*(image|default):.*registry' \
+  clavis-java/tekton/tasks/*.yaml clavis-python/tekton/*.yaml | grep -v 'clavis-tools/' | grep -vc '@sha256:'
+grep -hoE 'registry[^ ]*@sha256:' \
+  clavis-java/tekton/tasks/*.yaml clavis-python/tekton/*.yaml | sort | uniq -c
+grep -hoE 'clavis-tools/[^ ]*' \
   clavis-java/tekton/tasks/*.yaml clavis-python/tekton/*.yaml | sort | uniq -c
 ```
 
@@ -112,14 +114,16 @@ Expected output:
 
 ```text
 0
-      1 image-registry.openshift-image-registry.svc:5000/clavis-tools/oras@sha256:
-      2 image-registry.openshift-image-registry.svc:5000/clavis-tools/syft@sha256:
       2 registry.access.redhat.com/ubi10/ubi-minimal:10.3@sha256:
       2 registry.redhat.io/advanced-cluster-security/rhacs-roxctl-rhel9@sha256:
       4 registry.redhat.io/openshift4/ose-cli-rhel9@sha256:
+      1 clavis-tools/oras
+      2 clavis-tools/syft
 ```
 
-Zero unpinned references. `ose-cli` runs the BuildRun steps, `rhacs-roxctl` runs the scan gate, and `ubi-minimal` runs the emit step. Syft and ORAS are rebuilt on UBI inside your cluster from `clavis-gitops/tools/` during [Bootstrap the platform]({{ '/docs/bootstrap-the-platform/' | relative_url }}), so their pins point at the cluster's internal registry. A tool image pulled by tag could change what scans or signs the application without a commit saying so, which is the same risk as a moving base image.
+Zero unpinned Red Hat references. `ose-cli` runs the BuildRun steps, `rhacs-roxctl` runs the scan gate, and `ubi-minimal` runs the emit step. A tool image pulled by tag could change what scans or signs the application without a commit saying so, which is the same risk as a moving base image.
+
+Syft and ORAS have no digest in git because your cluster builds them on UBI from `clavis-gitops/tools/` during [Bootstrap the platform]({{ '/docs/bootstrap-the-platform/' | relative_url }}). The builds are not byte-identical from one cluster to the next, so a digest from one cluster would not exist on yours. The build records each digest in a ConfigMap, and the tasks are applied through `clavis-gitops/tools/with-tool-images.sh`, which adds those digests and refuses to render a tool image it has no digest for.
 
 ## Step 6: Check the Python lock
 
@@ -173,7 +177,7 @@ Back in `$CLAVIS_HOME`, steps 4 and 5 both pass:
 ```bash
 cd "$CLAVIS_HOME"
 clavis-java/scripts/verify-image.sh && \
-  grep -hE '^[[:space:]]*(image|default):.*(registry|svc:5000)' clavis-java/tekton/tasks/*.yaml clavis-python/tekton/*.yaml | grep -vc '@sha256:'
+  grep -hE '^[[:space:]]*(image|default):.*registry' clavis-java/tekton/tasks/*.yaml clavis-python/tekton/*.yaml | grep -v 'clavis-tools/' | grep -vc '@sha256:'
 ```
 
 The output is `OK` followed by `0`. Next, [Build the Quarkus image]({{ '/docs/build-the-quarkus-image/' | relative_url }}) builds the Java service on these pins.

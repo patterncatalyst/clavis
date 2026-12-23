@@ -45,7 +45,7 @@ run oc rsync bundle/ "deploy/pypi-mirror:/data" -n "$CLAVIS_NS_HIGH"
 step 3 "Build on the high side with no network"
 info "AIRGAP=1 uses --no-index --find-links against the internal mirror, with --require-hashes."
 run oc apply -k "$CLAVIS_HOME/clavis-python/shipwright" -n "$CLAVIS_NS_HIGH"
-run oc apply -k "$CLAVIS_HOME/clavis-python/tekton" -n "$CLAVIS_NS_HIGH"
+apply_with_tool_images "$CLAVIS_HOME/clavis-python/tekton" -n "$CLAVIS_NS_HIGH"
 RUN_ID="$(new_run_id)"
 run tkn pipeline start clavis-python -n "$CLAVIS_NS_HIGH" \
     --labels "$(run_label "$RUN_ID")" \
