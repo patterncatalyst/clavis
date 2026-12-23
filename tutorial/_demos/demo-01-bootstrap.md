@@ -24,7 +24,7 @@ Every later step needs the same base: a running cluster, pinned operators, a reg
 2. `oc apply -f operators/` with a pinned `startingCSV` per Subscription. Installs OpenShift Pipelines (with Shipwright), Red Hat Advanced Cluster Security (StackRox), and OpenShift GitOps with Argo Rollouts.
 3. The build strategy and `clavis-gitops/tools/`, then `tools/build-tools.sh`. Builds the syft, oras and pypiserver images on the cluster from UBI and records their digests.
 4. `tools/with-tool-images.sh infrastructure/ | oc apply -f -`. Creates the namespaces, the package mirror and the admission policies, with the recorded tool digests.
-5. A cosign key pair generated into the Chains namespace (`openshift-pipelines`) as `signing-secrets`. Chains signs with this key.
+5. `infrastructure/signing-key.sh`. Generates an ECDSA key with openssl straight into `signing-secrets` in the Chains namespace (`openshift-pipelines`). Chains signs with this key.
 6. `oc create secret generic stackrox-roxctl-token` with the Central API token. The scan gate reads it.
 7. `roxctl scanner upload-db` to load the offline vulnerability database.
 

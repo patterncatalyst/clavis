@@ -30,7 +30,7 @@ The sources are `tekton/README.md` ("Why a separate emit task"), `tekton/tasks/e
 
 ## The signing model
 
-clavis signs with a cosign key pair, driven by Tekton Chains. Three choices follow from the environment.
+clavis signs with a key pair held on the cluster, driven by Tekton Chains, and the signatures are in the cosign format, so `cosign verify` checks them. Three choices follow from the environment.
 
 **Key-based, not keyless.** Keyless signing exchanges an OIDC identity for a short-lived certificate from Fulcio. That needs an identity provider reachable by Fulcio and, for the signature to be verifiable later, a public transparency log. The air-gapped lane has neither. A static key pair is the form of signing that works the same on the connected and disconnected sides. The cost is key custody: the private key is a Secret on the cluster, it is never committed, and rotating it is an operational task that keyless signing avoids.
 
@@ -49,7 +49,7 @@ data:
   transparency.enabled: "false"           # no Rekor upload
 ```
 
-The private key is a Secret in the same `openshift-pipelines` namespace as the Chains controller, because Chains signs from there and nowhere else. Pipeline namespaces never hold it, so a compromised build pod cannot read it, although, as the section on what a signature proves shows, it does not need to. `cosign generate-key-pair` stores the key's password in the same Secret, so anyone who can read Secrets in that namespace, or read etcd, holds the key; encrypt etcd, or use a KMS-backed signer, in production. The public half is the part other components receive: the admission policy that decides what may run uses it to verify signatures. `transparency.enabled=false` matters because Chains would otherwise attempt an upload to a log the gap cannot reach.
+The private key is a Secret in the same `openshift-pipelines` namespace as the Chains controller, because Chains signs from there and nowhere else. Pipeline namespaces never hold it, so a compromised build pod cannot read it, although, as the section on what a signature proves shows, it does not need to. The key is an ECDSA P-256 key that openssl generates, stored unencrypted as `x509.pem` because that is the form the Chains x509 signer reads, so anyone who can read Secrets in that namespace, or read etcd, holds the key; encrypt etcd, or use a KMS-backed signer, in production. The public half is the part other components receive: the admission policy that decides what may run uses it to verify signatures. `transparency.enabled=false` matters because Chains would otherwise attempt an upload to a log the gap cannot reach.
 
 ## How Chains finds the image to sign
 

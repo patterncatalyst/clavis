@@ -81,13 +81,15 @@ run oc get pods -n "$CLAVIS_NS_HIGH"
 PROVES "the tool images come from builds on this cluster, and the simulated air-gap services run on one node"
 
 step 5 "Provision the signing key"
-info "The key pair is generated into the cluster from your own shell. It is never written to the repo or pasted into a chat."
-info "Key custody: the signing key lives in the Chains namespace ($CHAINS_NS). Deny get/list on secrets there to build ServiceAccounts, rotate and revoke per policy, and never export COSIGN_PASSWORD into shell history."
-show "cosign generate-key-pair k8s://$CHAINS_NS/signing-secrets    # you run this; the key stays in the cluster"
-if [ "$EXPLAIN" != "1" ]; then
-    info "Run the command above yourself, then continue."
-    pause "Press Enter once the key pair exists"
-    run oc get secret signing-secrets -n "$CHAINS_NS"
+info "openssl makes an ECDSA P-256 key in memory and the script writes it straight into the Chains namespace ($CHAINS_NS). It never lands on disk, in the repo or on a command line, and there is no password to keep."
+info "Key custody: the Secret is the boundary. Build ServiceAccounts cannot get or list secrets there; rotate with signing-key.sh --replace."
+# Key names only, never values.
+keys=""
+[ "$EXPLAIN" = "1" ] || keys=$(oc get secret signing-secrets -n "$CHAINS_NS" -o go-template='{{range $k, $v := .data}}{{$k}} {{end}}') || keys=""
+if case " $keys " in *" x509.pem "*) true ;; *) false ;; esac; then
+    info "signing-secrets already holds a key; keeping it."
+else
+    run "$CLAVIS_HOME/clavis-gitops/infrastructure/signing-key.sh"
 fi
 info "Registry credentials for the SBOM push are bound ServiceAccount tokens that expire; the script writes them straight into Secrets."
 run "$CLAVIS_HOME/clavis-gitops/infrastructure/registry-auth.sh"

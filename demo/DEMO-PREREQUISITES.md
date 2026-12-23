@@ -41,7 +41,7 @@ one.
 
 | Secret | Holds | Used by |
 |---|---|---|
-| `signing-secrets` | cosign key pair, provisioned in the Chains namespace (`openshift-pipelines`), not `clavis` | Tekton Chains (key-based signing, no Rekor, no Fulcio) |
+| `signing-secrets` | ECDSA key from `infrastructure/signing-key.sh` (`x509.pem`, `cosign.pub`), in the Chains namespace (`openshift-pipelines`), not `clavis` | Tekton Chains (key-based signing, no Rekor, no Fulcio) |
 | `stackrox-roxctl-token` (key `token`) | Central API token with image-check permission | the `scan-gate` task |
 | registry credentials (`config.json`) | push and pull access to the internal registry | build and SBOM tasks |
 
