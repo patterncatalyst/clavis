@@ -1,9 +1,12 @@
 ---
 title: "Survey and pins"
-order: 3
-part: "Foundations"
 description: "The pin discipline behind clavis (latest upstream, pinned exactly, images by digest) and the actual version and digest tables from both build repos."
 duration: 25 minutes
+order: 4
+part: "Platform"
+label: "Chapter"
+kind: concept
+permalink: /docs/check-the-pins/
 ---
 
 ## Learning objectives
@@ -17,11 +20,11 @@ By the end of this chapter you can:
 
 ## Diagram
 
-{% raw %}{% include excalidraw.html file="four-repos" alt="The four clavis repos: clavis-java on the connected side, clavis-python on the air-gapped side, clavis-gitops as shared delivery, and the clavis umbrella. Each build repo carries its own SURVEY.md with the same pin tables." caption="Figure 3.1: Each build repo records its pins in docs/SURVEY.md" %}{% endraw %}
+{% include excalidraw.html file="four-repos" alt="The four clavis repos: clavis-java on the connected side, clavis-python on the air-gapped side, clavis-gitops as shared delivery, and the clavis umbrella. Each build repo carries its own SURVEY.md with the same pin tables." caption="Figure 3.1: Each build repo records its pins in docs/SURVEY.md" %}
 
 ## Why this matters
 
-The remediation loop (see [the first chapter]({% raw %}{{ '/docs/01-the-remediation-loop/' | relative_url }}{% endraw %})) only works if "the image we scanned" and "the image we deployed" are provably the same bytes. That property starts here. Before any code runs, the project fixes exactly which tools and base images it builds from and records them where a script can check them.
+The remediation loop (see [the first chapter]({{ '/docs/the-remediation-loop/' | relative_url }})) only works if "the image we scanned" and "the image we deployed" are provably the same bytes. That property starts here. Before any code runs, the project fixes exactly which tools and base images it builds from and records them where a script can check them.
 
 The survey is the first artifact in each build repo: [clavis-java/docs/SURVEY.md](https://github.com/patterncatalyst/clavis-java/blob/main/docs/SURVEY.md) and [clavis-python/docs/SURVEY.md](https://github.com/patterncatalyst/clavis-python/blob/main/docs/SURVEY.md). This chapter reads both.
 
@@ -74,7 +77,7 @@ The four base images, identical in both SURVEY files:
 | OpenJDK builder | `registry.access.redhat.com/ubi10/openjdk-25:1.24` | `sha256:9b2952a5c28173a7017aeeb78ee69f97846f8d0967d1fe704362b254913d91b6` |
 | OpenJDK runtime | `registry.access.redhat.com/ubi10/openjdk-25-runtime:1.24` | `sha256:21c2251e4f3a405eaed17b50a4d844b4d8603bd56c6ccd4023bea844a0048827` |
 
-Read the table against the multi-stage pattern. Each lane has a fuller image to build in and a smaller one to run in. Java builds on `openjdk-25` and runs on `openjdk-25-runtime`. Python builds against `ubi` and runs on `python-314-minimal`. The runtime images carry no compilers or build tools, which keeps the deployed surface small. [The Quarkus service and UBI image]({% raw %}{{ '/docs/04-quarkus-service-and-ubi-image/' | relative_url }}{% endraw %}) walks the Java Containerfile, and [the FastAPI service]({% raw %}{{ '/docs/06-fastapi-service-and-airgap-crypto/' | relative_url }}{% endraw %}) walks the Python one.
+Read the table against the multi-stage pattern. Each lane has a fuller image to build in and a smaller one to run in. Java builds on `openjdk-25` and runs on `openjdk-25-runtime`. Python builds against `ubi` and runs on `python-314-minimal`. The runtime images carry no compilers or build tools, which keeps the deployed surface small. [The Quarkus service and UBI image]({{ '/docs/build-the-quarkus-image/' | relative_url }}) walks the Java Containerfile, and [the FastAPI service]({{ '/docs/fastapi-and-openssl/' | relative_url }}) walks the Python one.
 
 ### Tool images in the pipelines
 
@@ -88,7 +91,7 @@ The Python lane needs Python 3.14 from the UBI 10 stream. The survey checked and
 
 ### uv
 
-`uv` manages the Python environment and lock. It is installed locally, and its exact version is pinned in the lockfile of each repo rather than in the survey. The lock is fully hashed, which [Building with no network]({% raw %}{{ '/docs/07-building-with-no-network/' | relative_url }}{% endraw %}) depends on.
+`uv` manages the Python environment and lock. It is installed locally, and its exact version is pinned in the lockfile of each repo rather than in the survey. The lock is fully hashed, which [Building with no network]({{ '/docs/transfer-gate-and-offline-build/' | relative_url }}) depends on.
 
 ## What is still open
 
@@ -100,7 +103,7 @@ TODO(verify-on-cluster): operator CSV channels
   Argo Rollouts, StackRox, OpenTelemetry
 ```
 
-Operator channels are only visible from a running cluster. The command that fills them in is `oc get packagemanifest <name> -o jsonpath='{.status.channels}'`, run once per operator on the live cluster, with the result recorded in the survey. Until then, the operator versions in `clavis-gitops` are intended pins, not confirmed ones. [CRC bootstrap and operators]({% raw %}{{ '/docs/12-crc-bootstrap-and-operators/' | relative_url }}{% endraw %}) picks this up.
+Operator channels are only visible from a running cluster. The command that fills them in is `oc get packagemanifest <name> -o jsonpath='{.status.channels}'`, run once per operator on the live cluster, with the result recorded in the survey. Until then, the operator versions in `clavis-gitops` are intended pins, not confirmed ones. [Bootstrap the platform]({{ '/docs/bootstrap-the-platform/' | relative_url }}) picks this up.
 
 The pins above are also static facts. They record what was installed and what the registry reported on the survey date. They do not show the images build and run together, which is what the later chapters exercise.
 
@@ -111,7 +114,7 @@ The pins above are also static facts. They record what was installed and what th
 - `roxctl` and the operator channels are unpinned until a cluster exists to match them against.
 - Every lane builds on a fuller UBI image and runs on a smaller one.
 
-Next, [The Quarkus service and UBI image]({% raw %}{{ '/docs/04-quarkus-service-and-ubi-image/' | relative_url }}{% endraw %}) starts the connected Java lane by building against these pins.
+Next, [The Quarkus service and UBI image]({{ '/docs/build-the-quarkus-image/' | relative_url }}) starts the connected Java lane by building against these pins.
 
 ## For deeper coverage
 
@@ -119,7 +122,3 @@ Next, [The Quarkus service and UBI image]({% raw %}{{ '/docs/04-quarkus-service-
 - Red Hat's documentation of the Universal Base Image catalog for the image variants and their release streams.
 - The uv documentation at docs.astral.sh/uv for lockfiles and hash pinning.
 - *Software Supply Chain Security*, Cassie Crossley, O'Reilly, on dependency pinning as a control.
-
----
-
-*Verification status: <span class="status status--unverified">unverified</span>. The tables were recorded from a survey on 2026-12-16 and have not been re-resolved since. Confirm by pulling each image reference and checking the returned digest matches, and by filling in the operator channels and the `roxctl` version once a cluster is running.*

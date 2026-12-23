@@ -40,5 +40,5 @@ All of this step is CRC-provable.
 
 ## Reference
 
-- [Chapter 12: CRC bootstrap and operators]({{ '/docs/12-crc-bootstrap-and-operators/' | relative_url }})
+- [Bootstrap the platform]({{ '/docs/bootstrap-the-platform/' | relative_url }})
 - [Demo script](https://github.com/{{ site.github_username }}/{{ site.github_repo }}/tree/main/demo)

@@ -1,9 +1,12 @@
 ---
 title: "Shipwright and Tekton for the Java build"
-order: 5
-part: "The connected Java lane"
 description: "Walk the Shipwright ClusterBuildStrategy, Build, and BuildRun, then the Tekton pipeline that drives them: create-buildrun, await-buildrun, syft-sbom, scan-gate, and emit-image."
 duration: 45 minutes
+order: 6
+part: "The connected Java lane"
+label: "Chapter"
+kind: concept
+permalink: /docs/run-the-java-pipeline/
 ---
 
 ## Learning objectives
@@ -147,7 +150,7 @@ The excerpt abbreviates the messages; the real script prints more context before
 
 After `True`, it reads `.status.output.digest` and `.status.buildSpec.output.image`. The comment explains why the second path: because the `BuildRun` carries an inline spec, the resolved output image lives under `status.buildSpec`, and reading `spec.output.image` returned an empty repository. The digest must match `^sha256:[0-9a-f]{64}$` or the task fails. The repository is derived by stripping any `@digest` and any trailing `:tag` after the last slash.
 
-The results are named `BUILT_REPO` and `BUILT_SHA`, not `IMAGE_URL` or `IMAGE_DIGEST`, and not `BUILT_IMAGE_URL`. Tekton Chains finds signable images by matching result-name suffixes (`strings.HasSuffix` against `IMAGE_URL` and `IMAGE_DIGEST`, per the task's own comment), so any name ending in `IMAGE_URL` would be signed before the gate. That is why `BUILT_IMAGE_URL` would still fail the purpose: it ends in the matched suffix. The task's comment records this reasoning next to the result declarations, which is where the next maintainer will look before renaming them. [Signing design]({{ '/docs/10-signing-design/' | relative_url }}) covers this in full.
+The results are named `BUILT_REPO` and `BUILT_SHA`, not `IMAGE_URL` or `IMAGE_DIGEST`, and not `BUILT_IMAGE_URL`. Tekton Chains finds signable images by matching result-name suffixes (`strings.HasSuffix` against `IMAGE_URL` and `IMAGE_DIGEST`, per the task's own comment), so any name ending in `IMAGE_URL` would be signed before the gate. That is why `BUILT_IMAGE_URL` would still fail the purpose: it ends in the matched suffix. The task's comment records this reasoning next to the result declarations, which is where the next maintainer will look before renaming them. [Signing design]({{ '/docs/sign-with-chains/' | relative_url }}) covers this in full.
 
 ### syft-sbom
 
@@ -164,7 +167,7 @@ roxctl "${args[@]}"
 
 `IMAGE` is `<repo>@<digest>`, so the scan covers exactly the pushed bytes. A non-zero exit fails the task and the pipeline.
 
-There is no flag to name policies. `roxctl image check` evaluates everything Central has and fails only if a policy with build-stage enforcement is violated. If Central has no such policy, the command exits 0 and the gate passes. [The scan gate]({{ '/docs/09-the-scan-gate/' | relative_url }}) returns to this dependency.
+There is no flag to name policies. `roxctl image check` evaluates everything Central has and fails only if a policy with build-stage enforcement is violated. If Central has no such policy, the command exits 0 and the gate passes. [The scan gate]({{ '/docs/scan-gate/' | relative_url }}) returns to this dependency.
 
 ### emit-image
 
@@ -208,7 +211,3 @@ The next chapter turns to the Python lane, where the build must work with no net
 - Red Hat OpenShift Pipelines documentation on Tekton `Task` results and workspaces.
 - Tekton Chains documentation on type hinting and `IMAGE_URL` / `IMAGE_DIGEST` results.
 - The Syft, ORAS, and StackRox `roxctl image check` documentation.
-
----
-
-*Verification status: <span class="status status--verified">Java lane verified on OpenShift Local 4.22.14</span>. `clavis-java-build` ran green end to end: the BuildRun, the Syft SBOM pushed to the tag `sha256-<hex>.sbom`, the scan gate (`roxctl image check` against `central.stackrox.svc:443`, TLS verified against the ConfigMap `stackrox-central-ca`), `emit-image`, and the Tekton Chains signature and provenance. A run whose image had a fixable Important CVE failed at the scan gate, skipped `emit-image` and produced no signature. The Python lane has not run on a cluster yet.*

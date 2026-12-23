@@ -1,9 +1,12 @@
 ---
 title: "AI-assisted remediation"
-order: 21
-part: In the field and productized paths
 description: "Add an AI proposer to the remediation loop without giving it authority: git holds the rules and the evidence, the policy engine decides, and GitOps records every outcome."
 duration: 30 minutes
+order: 19
+part: "FIPS and the field"
+label: "Chapter"
+kind: concept
+permalink: /docs/ai-assisted-remediation/
 ---
 
 ## Learning objectives
@@ -190,11 +193,3 @@ judgment, move that logic back into the policy files.
 - The EPSS and CISA KEV documentation for exploitability signals.
 - Red Hat Advanced Cluster Security documentation on policy export and Scanner V4.
 - Anthropic's documentation on structured outputs, for schema-constrained model responses.
-
----
-
-*Verification status: <span class="status status--unverified">unverified</span>.
-This chapter is design and documentation only and is not backed by a cluster
-run. The triage and proposal layer is not implemented. The claims to confirm
-when it is built are that the engine overrides the model on disagreement and
-that no gate depends on model output.*

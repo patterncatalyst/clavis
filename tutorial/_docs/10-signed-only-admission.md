@@ -1,8 +1,12 @@
 ---
-title: "StackRox policy and admission"
-order: 14
-part: Delivery on the cluster
+title: "Enforce signed-only admission"
 description: "Enforce vulnerability and signer policy as code, at build time and at admission."
+order: 10
+part: "Supply-chain integrity"
+label: "Module"
+kind: module
+permalink: /docs/signed-only-admission/
+status: in-progress
 ---
 
 ## Planned scope
@@ -16,6 +20,5 @@ description: "Enforce vulnerability and signer policy as code, at build time and
 
 <div class="callout">
   <p class="callout__title">Not yet written - needs a live cluster</p>
-  <p>This chapter covers delivery on OpenShift Local. The cluster is up, but this part of the delivery layer has not been run yet; the chapter ships once that run is captured. The gate task itself is covered in <a href="{{ '/docs/09-the-scan-gate/' | relative_url }}">the scan gate chapter</a>.</p>
+  <p>This chapter covers delivery on OpenShift Local. The cluster is up, but this part of the delivery layer has not been run yet; the chapter ships once that run is captured. The gate task itself is covered in <a href="{{ '/docs/scan-gate/' | relative_url }}">the scan gate chapter</a>.</p>
 </div>
-

@@ -10,9 +10,9 @@ title: Home
     <p class="hero__lead">{{ site.description }} A CVE found in a running image is fixed in a connected build, carried across an air gap, and delivered through a signed, scanned, GitOps-driven pipeline.</p>
     <div class="hero__cta">
       <a class="btn btn--primary"
-         href="{{ '/docs/00-outline/' | relative_url }}">Start the tutorial →</a>
+         href="{{ '/docs/start-here/' | relative_url }}">Start the workshop →</a>
       <a class="btn btn--secondary"
-         href="{{ '/docs/00-index/' | relative_url }}">Browse all chapters</a>
+         href="{{ '/docs/00-index/' | relative_url }}">Browse all modules</a>
       <a class="btn btn--secondary"
          href="https://github.com/{{ site.github_username }}/{{ site.github_repo }}"
          rel="noopener">View on GitHub ↗</a>
@@ -26,25 +26,24 @@ title: Home
       <div class="stat"><span class="stat__value">2</span><span class="stat__label">Build lanes: connected Java on the low side, air-gapped Python on the high side</span></div>
       <div class="stat"><span class="stat__value">🔑</span><span class="stat__label">Key-based cosign signing through Tekton Chains</span></div>
       <div class="stat"><span class="stat__value">UBI</span><span class="stat__label">Quarkus and FastAPI services on UBI 10 images</span></div>
-      <div class="stat"><span class="stat__value">GitOps</span><span class="stat__label">Argo CD and Rollouts deliver to OpenShift, StackRox gates admission</span></div>
+      <div class="stat"><span class="stat__value">GitOps</span><span class="stat__label">Argo CD and Rollouts deliver to OpenShift; RHACS gates the build and admission</span></div>
     </div>
   </div>
 </section>
 
 <section class="section">
   <div class="container">
-    <h2 class="section-heading">What this tutorial is</h2>
+    <h2 class="section-heading">What you will build</h2>
     <p class="section-sub">
-      clavis is a runnable reference build of a closed-loop
-      vulnerability-remediation supply chain for regulated, FIPS, and partly
-      air-gapped environments. A fix is built in a connected Java lane,
-      carried across the gap into a Python lane, and delivered to OpenShift
-      with an SBOM, a scan gate, and a signature. The loop closes when the
-      fixed image is running and the scanner confirms it. Three companion
-      repositories hold the runnable code; this tutorial explains each piece
-      and the decisions behind it. Start with the
-      <a href="{{ '/docs/00-outline/' | relative_url }}">Outline</a>, or pick a
-      Part below.
+      You stand up the supply chain yourself on OpenShift Local, one module at
+      a time: bootstrap the platform, build a Quarkus service with Shipwright
+      and Tekton, generate its SBOM, stop it at an RHACS scan gate, sign it
+      with Tekton Chains, and let only signed images through admission. Then
+      you carry a fix across an air gap into a Python build and deliver both by
+      digest with Argo CD. Each module is a set of numbered steps with the
+      output you should see. Begin with
+      <a href="{{ '/docs/start-here/' | relative_url }}">Start here</a>, or
+      pick a Part below.
     </p>
 
     {%- comment -%}
@@ -65,7 +64,7 @@ title: Home
         {% endif %}
         <div class="card__meta">
           {% if part_docs.size > 0 %}
-            <span>{{ part_docs.size }} chapter{% if part_docs.size != 1 %}s{% endif %}</span>
+            <span>{{ part_docs.size }} page{% if part_docs.size != 1 %}s{% endif %}</span>
           {% else %}
             <span>Coming soon</span>
           {% endif %}

@@ -1,9 +1,12 @@
 ---
 title: "Where clavis applies in the field"
-order: 18
-part: In the field and productized paths
 description: "Map the clavis patterns onto a generic engagement archetype: a multi-step remediation program that delivers rebuilt, signed, scanned images to partners in regulated, air-gapped FIPS environments."
 duration: 25 minutes
+order: 16
+part: "FIPS and the field"
+label: "Chapter"
+kind: concept
+permalink: /docs/where-clavis-applies/
 ---
 
 ## Learning objectives
@@ -98,14 +101,14 @@ clavis was built for a public tutorial:
 - **Key-based signing.** Keyless signing needs a transparency log, which an
   air-gapped site cannot reach. clavis uses a cosign key held as a cluster
   Secret. A program with a reachable internal log, or a self-hosted sigstore,
-  would choose differently. [The productized path]({{ '/docs/20-the-productized-path-rhtap/' | relative_url }})
+  would choose differently. [The productized path]({{ '/docs/productized-path/' | relative_url }})
   covers that swap.
 - **Upstream components.** clavis uses upstream Shipwright and StackRox so the
   tutorial is reproducible without a subscription. A production program
   usually runs the supported distributions of both.
 - **The base image.** clavis builds on UBI. A program that wants a smaller
   runtime surface can adopt a minimal hardened base for the final stage, with a
-  FIPS condition covered in [Hummingbird]({{ '/docs/19-hummingbird/' | relative_url }}).
+  FIPS condition covered in [Hummingbird]({{ '/docs/hummingbird/' | relative_url }}).
 
 ## What is demonstrable and what is not
 
@@ -116,7 +119,7 @@ clavis was built for a public tutorial:
   and observe are provable on the single-node cluster used for this tutorial.
   FIPS-mode crypto behavior, a Java TLS handshake under the FIPS provider, and
   the claim that the image carries no bundled crypto need a FIPS-enabled
-  cluster. <a href="{{ '/docs/11-fips-provable-and-deferred/' | relative_url }}">the FIPS chapter</a>
+  cluster. <a href="{{ '/docs/fips-provable-and-deferred/' | relative_url }}">the FIPS chapter</a>
   draws the line.</p>
 </div>
 
@@ -140,10 +143,3 @@ The next chapter looks at the base image decision for the runtime stage.
 - The SLSA specification at slsa.dev for provenance levels that the signing and emit-after-gate design maps onto.
 - NIST Cryptographic Module Validation Program documentation for what "validated, not bundled" requires.
 - The Argo CD and Shipwright upstream documentation for the delivery and build engines used here.
-
----
-
-*Verification status: <span class="status status--unverified">unverified</span>.
-This chapter is design and documentation only and is not backed by a cluster
-run. The claims to confirm against your own program are the constraint-to-mechanism
-mapping and that each referenced chapter's mechanism behaves as described there.*

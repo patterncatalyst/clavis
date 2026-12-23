@@ -201,5 +201,5 @@ Takeaways to restate in plain terms: the loop is closed only when the running di
 ## If Something Goes Wrong
 
 - **A build or rollout is slow:** narrate the design point for that step and keep the per-step timing visible. Have the dry-run output saved so you can show the finished state.
-- **The cluster misbehaves mid-demo:** switch to `./run-all.sh --explain`, which prints each step and its label without needing the cluster, and walk it as a script. The tutorial's walkthrough chapter is written to be read this way.
+- **The cluster misbehaves mid-demo:** switch to `./run-all.sh --explain`, which prints each step and its label without needing the cluster, and walk it as a script. The Demos pages on the tutorial site are written to be read this way.
 - **A step needs a FIPS cluster:** that is expected, not a failure. Say so and move on.

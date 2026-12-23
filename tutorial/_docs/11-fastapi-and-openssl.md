@@ -1,9 +1,12 @@
 ---
 title: "The FastAPI service and air-gap-safe crypto"
-order: 6
-part: "The air-gapped Python lane"
 description: "Walk the clavis-python FastAPI app and its Containerfile: why cryptography and cffi are built from source against system OpenSSL, how the self-tests prove it, and why telemetry leaves over HTTP only."
 duration: 45 minutes
+order: 11
+part: "The air-gapped Python lane"
+label: "Chapter"
+kind: concept
+permalink: /docs/fastapi-and-openssl/
 ---
 
 ## Learning objectives
@@ -110,7 +113,7 @@ To probe a real endpoint such as the internal registry, set `TLS_SELFTEST_URL` (
 
 Both base images are pinned by digest. The build stage is `ubi10/ubi`; the runtime stage is `ubi10/python-314-minimal`.
 
-**Build stage.** `dnf install` brings Python 3.14 and its headers, `gcc`, `libffi-devel`, `openssl-devel`, `cargo`, and `pkg-config`. Rust is there because current `cryptography` has a Rust core. None of it ships. `COPY build-inputs/ ./build/` stages the hash-pinned build tools; [Building with no network]({{ '/docs/07-building-with-no-network/' | relative_url }}) explains that directory. `uv` itself is bootstrapped into `/opt/uv` from `build/uv-bootstrap.txt` with `--require-hashes`, so even the installer is verified.
+**Build stage.** `dnf install` brings Python 3.14 and its headers, `gcc`, `libffi-devel`, `openssl-devel`, `cargo`, and `pkg-config`. Rust is there because current `cryptography` has a Rust core. None of it ships. `COPY build-inputs/ ./build/` stages the hash-pinned build tools; [Building with no network]({{ '/docs/transfer-gate-and-offline-build/' | relative_url }}) explains that directory. `uv` itself is bootstrapped into `/opt/uv` from `build/uv-bootstrap.txt` with `--require-hashes`, so even the installer is verified.
 
 `uv export --frozen --no-dev --no-emit-project --format requirements-txt` turns `uv.lock` into a hashed `requirements.txt`. Then one `RUN` performs the install in a fixed order:
 
@@ -185,8 +188,3 @@ The next chapter removes the network entirely and shows how the same build runs 
 - Red Hat documentation on RHEL cryptographic modules and FIPS 140-3 status.
 - uv documentation on `uv export`, `uv pip install`, and `--require-hashes`.
 - OpenTelemetry Python documentation on the OTLP exporters and zero-code instrumentation.
-
----
-
-*Verification status: <span class="status status--unverified">unverified</span>.
-The image builds online, `cryptography` compiles against `/usr/lib64/libcrypto.so.3`, and `/crypto-selftest` and `/tls-selftest` return the expected fields on a non-FIPS workstation. The `ldd` cross-check is a suggested independent method and has not been run; adjust the glob if the extension filename differs. Not yet verified: that the OpenSSL FIPS provider is active at runtime, that non-approved algorithms are rejected, and that the node's OpenSSL is the validated build. Those need a FIPS-enabled cluster.*

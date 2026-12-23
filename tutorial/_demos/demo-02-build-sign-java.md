@@ -42,7 +42,7 @@ All of this step is CRC-provable.
 
 ## Reference
 
-- [Chapter 5: Shipwright and Tekton, Java]({{ '/docs/05-shipwright-and-tekton-java/' | relative_url }})
-- [Chapter 8: SBOM with Syft]({{ '/docs/08-sbom-with-syft/' | relative_url }})
-- [Chapter 13: Chains signing live]({{ '/docs/13-chains-signing-live/' | relative_url }})
+- [Shipwright and Tekton for the Java build]({{ '/docs/run-the-java-pipeline/' | relative_url }})
+- [SBOM with Syft]({{ '/docs/generate-the-sbom/' | relative_url }})
+- [Signing design]({{ '/docs/sign-with-chains/' | relative_url }})
 - [Demo script](https://github.com/{{ site.github_username }}/{{ site.github_repo }}/tree/main/demo)

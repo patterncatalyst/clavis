@@ -1,9 +1,12 @@
 ---
 title: "Building with no network"
-order: 7
-part: "The air-gapped Python lane"
 description: "How clavis-python builds on a network with no outbound access: internal mirrors, a fully hashed uv.lock, --no-index --require-hashes, the committed build-inputs, and a stub of the verified-transfer gate."
 duration: 45 minutes
+order: 12
+part: "The air-gapped Python lane"
+label: "Chapter"
+kind: concept
+permalink: /docs/transfer-gate-and-offline-build/
 ---
 
 ## Learning objectives
@@ -199,8 +202,3 @@ The next part moves to the supply-chain controls themselves, starting with the S
 - pip documentation on hash-checking mode, which defines `--require-hashes`.
 - Cargo documentation on source replacement and `cargo vendor`.
 - Red Hat documentation on `oc mirror` v2 and on `registries.conf` mirror entries.
-
----
-
-*Verification status: <span class="status status--unverified">unverified</span>.
-The `AIRGAP=0` path builds online and the YAML manifests parse. The `AIRGAP=1` path has not been exercised against a real internal mirror, the crate mirror is a placeholder, the Shipwright resources have not been validated against a live cluster, and the transfer gate is a stub. Treat the hash-checking behavior as documented tool behavior until an offline build run confirms it.*

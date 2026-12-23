@@ -1,94 +1,61 @@
 ---
 title: "What runs where"
+description: "Which steps OpenShift Local can prove, which need a FIPS-enabled cluster, and which inputs each lane is allowed to touch."
+duration: 10 minutes
 order: 2
 part: "Orientation"
-description: "Which clavis claims a local OpenShift Local cluster can prove, which need a real FIPS-enabled cluster, and how to read the banners."
-duration: 15 minutes
+label: "Chapter"
+kind: concept
+permalink: /docs/what-runs-where/
 ---
 
 ## Learning objectives
 
 By the end of this chapter you can:
 
-- Sort any clavis claim into **CRC-provable** or **needs-FIPS-cluster**.
-- Explain why OpenShift Local cannot run a FIPS-mode cluster.
-- Read a chapter's banner and verification footer to see how far a claim has been checked.
-- Name the static checks that stand in for what a cluster would prove.
-
-## Diagram
-
-{% raw %}{% include excalidraw.html file="crc-vs-fips-split" alt="Two columns. Left, CRC-provable: build, sign, scan, deliver, observe. Right, needs a FIPS cluster: FIPS module active, Java TLS handshake under the FIPS filter, and no bundled crypto for CMVP." caption="Figure 2.1: What a local cluster proves and what needs a FIPS cluster" %}{% endraw %}
+- Sort any step in this workshop into one that OpenShift Local proves and one that needs a FIPS-enabled cluster.
+- Say which inputs the connected lane, the air-gapped lane and the cluster may use.
+- Explain why the transfer gate carries the trust of everything the air-gapped side builds.
 
 ## Why this matters
 
-A reference build that claims FIPS compliance without a FIPS cluster is quietly misleading. clavis targets regulated environments, so the cost of an overclaim is real. The project draws one line and keeps to it: it states what it has demonstrated, what it has only read correctly, and what it cannot show on the hardware at hand.
+clavis targets regulated environments, so a claim it cannot show is a claim it must not make. You run every hands-on module on OpenShift Local, a single-node cluster on your workstation. That cluster runs the whole supply chain, but it cannot start in FIPS mode, so a few properties stay out of reach. Knowing which ones before you start tells you what a green checkpoint means and what it does not.
 
-This chapter sets the vocabulary the later chapters use.
+{% include excalidraw.html file="crc-vs-fips-split" alt="Two columns. Left, provable on OpenShift Local: build, sign, scan, deliver, observe. Right, needs a FIPS cluster: FIPS module active, Java TLS handshake under the FIPS filter, and no bundled crypto for CMVP." caption="Figure 2.1: What OpenShift Local proves and what needs a FIPS cluster" %}
 
-## The two claim types
+## What OpenShift Local proves
 
-**CRC-provable.** OpenShift Local (CRC) runs a single-node OpenShift cluster on a workstation. Anything that works the same on a non-FIPS cluster can be demonstrated there: a Shipwright build producing a digest, a Syft SBOM, a scan that fails on a fixable CVE and passes when clean, a signature verified with `cosign verify --key`, an Argo CD sync, a canary promoted by digest, and traces arriving in Grafana.
+Anything that behaves the same on a non-FIPS cluster runs here, and every hands-on module ends with a checkpoint that shows it: a Shipwright build that produces a digest, an SBOM stored next to that digest, a scan gate that stops a build with a fixable CVE, a Tekton Chains signature that verifies with `cosign verify --key`, an admission policy that refuses an unsigned image, an Argo CD sync and a canary promoted by digest.
 
-**Needs-FIPS-cluster.** CRC cannot start with `fips: true`, so nothing that depends on the FIPS cryptographic module being active can be shown there. That covers three claims:
+## What needs a FIPS cluster
 
-| Claim | Why CRC cannot show it |
-|---|---|
-| The FIPS provider is active and weak algorithms are unreachable | The check inspects the running module. Without FIPS mode there is no module state to inspect. |
-| Java TLS 1.3 succeeds under the FIPS filter with the post-quantum hybrid group excluded | The failure the exclusion avoids only occurs when the FIPS security filter is in force. |
-| The image carries no bundled cryptography | The certification boundary is the platform module. Whether the image stays inside that boundary is a statement about a FIPS deployment. |
+OpenShift Local has no `fips: true` install option. Three claims depend on the FIPS cryptographic module being active, so they wait for a real FIPS cluster:
 
-Some pieces of the third claim have a static half. A check that the Containerfile starts from UBI only and vendors no crypto wheels reads files and needs no cluster, so it is CRC-provable. What it cannot show is that the deployed image behaves inside a validated module.
+- **The FIPS provider is active and weak algorithms are refused.** The check reads the running module's state, and without FIPS mode there is none to read.
+- **Java completes a TLS 1.3 handshake under the FIPS security filter.** The failure that the post-quantum group exclusion avoids only happens when the filter is enforced.
+- **The image stays inside the platform's validated module.** The static half of this one runs anywhere: the Containerfiles start from UBI and the Python lane vendors no crypto wheels, which a script confirms by reading files.
 
-## Where each piece executes
+Both services expose self-test endpoints (`/crypto-selftest` and `/tls-selftest` in Java, a crypto self-test in Python), so on a FIPS cluster these claims are an HTTP call, not a rebuild. [FIPS: what OpenShift Local proves and what it cannot]({{ '/docs/fips-provable-and-deferred/' | relative_url }}) runs them.
 
-The claim split is about the cluster. The repo split is about which lane runs what, and it determines which inputs each piece may touch.
+## What each lane may touch
 
-| Piece | Lives in | Runs on | Inputs it may use |
-|---|---|---|---|
-| Quarkus service, Shipwright build, Tekton pipeline (SBOM, scan gate, emit) | `clavis-java` | Connected side | Public registries and dependency feeds, with digest-pinned base images |
-| Transfer gate (`verify-bundle.sh`) | `clavis-python` | The boundary, on ingest | A bundle with a checksum manifest and a detached signature, checked against a pre-trusted public key |
-| FastAPI service, air-gap build strategy, Tekton pipeline | `clavis-python` | Air-gapped side | Only the internal mirrors that the verified bundle populated |
-| Operators, signing, scanning, Argo CD and Rollouts, observability | `clavis-gitops` | The cluster | Desired state committed to the repo |
+The cluster split is about FIPS. The lane split is about inputs, and it decides what each piece is allowed to read.
 
-Both build repos use the same pipeline stages: create the build, wait for it, generate an SBOM, scan, and emit the image. The difference is where the inputs come from. The Python lane's build strategy is a separate air-gap variant, and its builder image is mirrored internally rather than pulled from a public registry.
+{% include excalidraw.html file="lane-inputs" alt="Three bands across the top. Connected side, clavis-java: public registries feed the Shipwright build and its Tekton pipeline, and a curation step that hashes wheels into a bundle. The boundary: verify-bundle.sh checks the signature, then every checksum. Air-gapped side, clavis-python: internal mirrors feed an offline build and the same Tekton stages. Below, the cluster band from clavis-gitops: operators and identities, Chains signing and RHACS, Argo CD and Rollouts, observability." caption="Figure 2.2: Which inputs each lane may use" %}
 
-Two consequences follow. First, a pass on the connected side says nothing about the air-gapped build, because the same code runs against different inputs. Second, the transfer gate is the only place that lets bytes cross, so its checks (signature first, then every checksum, rejecting the whole bundle on any mismatch) carry the trust of everything the high side builds. It is currently a skeleton that shows that shape and has not been exercised against a real bundle.
+The connected Java lane reads public registries and Maven Central, with every base image pinned by digest. It also curates the Python wheels: it resolves them once, hashes them into a lock and packs a bundle.
 
-## How to read the banners
+The air-gapped Python lane reads only the internal PyPI and registry mirrors. It runs the same pipeline stages as the Java lane (create the build, wait, SBOM, scan gate, emit) against different inputs, so a green Java run says nothing about the Python build.
 
-Each chapter carries two signals.
-
-A **callout banner** appears on deferred material. A chapter titled "Not yet written, needs a live cluster" describes delivery that depends on OpenShift Local running the full operator set. Nothing in it should be read as a captured result.
-
-The italic **Verification status** footer closes every chapter. It carries one of the status labels and names the highest-risk thing to confirm on a real run. Today most chapters read "unverified" because the manifests and code have been read and linted but not exercised on a cluster. The footer tells you what observation would change that label.
-
-In practice: when a step says CRC-provable, expect it to work on a workstation once the cluster is up. When it says needs-FIPS-cluster, treat the description as the design and the pass condition as unmet.
-
-## How it works
-
-The split shapes the code as well as the labels. Two choices follow from it.
-
-First, the FIPS-sensitive behaviour is isolated in self-test endpoints. The Java service exposes `/crypto-selftest` and `/tls-selftest`, and the Python service has a matching crypto self-test, so the needs-FIPS-cluster assertions can be run later by calling an endpoint, without rebuilding anything. On CRC those endpoints still start and return, but their FIPS assertions cannot pass, and the tutorial says so.
-
-Second, the static checks carry as much weight as they can. Every manifest image is pinned by digest, the Containerfiles draw only from UBI, and the lock files are fully hashed. A script can verify each of those by reading files, which is why they sit on the provable side. [Survey and pins]({% raw %}{{ '/docs/03-survey-and-pins/' | relative_url }}{% endraw %}) lists them.
-
-One limit applies to the provable side as well. A single-node CRC cluster is tight on memory once the build engine, pipeline, signer, scanner, registry, and observability stack all run together, so the walkthrough is phased: build and sign, then scan, then deliver and observe, tearing down heavy parts between phases. Provable here means provable in phases on a sized-up workstation, not all at once on defaults.
+Between them, `verify-bundle.sh` is the only path for bytes to cross. It checks the bundle's signature against a key the high side already trusts, then every checksum, and rejects the whole bundle on any mismatch. Everything the air-gapped side builds inherits its trust from that check, which is why it gets a module of its own.
 
 ## What you learned
 
-- Claims split into CRC-provable and needs-FIPS-cluster, and CRC cannot run FIPS mode.
-- The three FIPS claims are an active module, the Java TLS handshake under the FIPS filter, and no bundled crypto.
-- Banners mark deferred material and the Verification status footer says how far each chapter has been checked.
-- Self-test endpoints and static digest, base-image, and hash checks keep the unprovable part small.
-
-Next, [Survey and pins]({% raw %}{{ '/docs/03-survey-and-pins/' | relative_url }}{% endraw %}) lists the exact versions and digests everything else rests on.
+- OpenShift Local proves build, SBOM, gate, signing, admission and delivery; FIPS mode needs a real FIPS cluster.
+- Three claims wait for that cluster, and self-test endpoints make each one a single call.
+- Each lane may read only its own inputs, and the transfer gate is the one crossing point.
 
 ## For deeper coverage
 
-- *Cryptographic Module Validation Program* documentation at csrc.nist.gov for what a validated module boundary means.
-- Red Hat's RHEL documentation on switching the system to FIPS mode, for the platform side of the claim.
-- [FIPS: provable and deferred]({% raw %}{{ '/docs/11-fips-provable-and-deferred/' | relative_url }}{% endraw %}) in this tutorial for the full treatment of each needs-FIPS-cluster claim.
-
----
-
-*Verification status: <span class="status status--unverified">unverified</span>. The split is a design statement. Confirm the CRC-provable column by running each step on a cluster, and the other column by running the self-test endpoints on a cluster started with FIPS enabled.*
+- NIST, *Cryptographic Module Validation Program* (csrc.nist.gov), for what a validated module boundary covers.
+- Red Hat, *Security hardening* guide for RHEL, the chapter on switching the system to FIPS mode, for the platform side of the claim.

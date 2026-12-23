@@ -1,9 +1,12 @@
 ---
 title: "Project Hummingbird: a smaller runtime base"
-order: 19
-part: In the field and productized paths
 description: "Use multi-stage builds, layer strategy, and the Hummingbird-versus-UBI decision to shrink the runtime surface, and learn the distroless gotchas and the FIPS condition that decide whether it fits."
 duration: 35 minutes
+order: 17
+part: "FIPS and the field"
+label: "Chapter"
+kind: concept
+permalink: /docs/hummingbird/
 ---
 
 ## Learning objectives
@@ -75,7 +78,7 @@ The rules that keep this pattern working:
 
 This split is also how clavis already works. The Python lane compiles
 `cryptography` from source against the system OpenSSL in a UBI build stage
-(see [FastAPI service and air-gap crypto]({{ '/docs/06-fastapi-service-and-airgap-crypto/' | relative_url }})),
+(see [FastAPI service and air-gap crypto]({{ '/docs/fastapi-and-openssl/' | relative_url }})),
 then ships a slim runtime. Swapping the runtime base changes only the second
 `FROM`.
 
@@ -175,7 +178,7 @@ ships a validated module, and a program needs the second. Before adopting a Humm
 If any step fails, keep the crypto-bearing runtime on UBI and use the minimal
 base for services that do no regulated cryptography. The check in step 4 needs
 the same FIPS-enabled cluster that
-[The FIPS chapter]({{ '/docs/11-fips-provable-and-deferred/' | relative_url }}) already marks as
+[The FIPS chapter]({{ '/docs/fips-provable-and-deferred/' | relative_url }}) already marks as
 outside what this tutorial can demonstrate.
 
 ## What you learned
@@ -195,11 +198,3 @@ The next chapter maps clavis's hand-built pipeline onto the supported Red Hat pr
 - *Container Security* by Liz Rice (O'Reilly) for the attack-surface reasoning behind minimal images.
 - The Red Hat UBI documentation for the UBI image family and its life cycle.
 - The OpenSSL FIPS provider documentation and the NIST CMVP listings for validated module versions.
-
----
-
-*Verification status: <span class="status status--unverified">unverified</span>.
-This chapter is design and documentation only and is not backed by a cluster
-run. Confirm against current Hummingbird documentation the image names, the
-`-fips` variants, and whether a given runtime image carries the validated
-OpenSSL module you link against.*

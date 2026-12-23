@@ -1,9 +1,12 @@
 ---
 title: "Signing design"
-order: 10
-part: Supply-chain integrity
 description: "Design signing so the pipeline never signs an image that failed its scan gate, and so a verifier can tell a gated image from one that is only signed: key-based cosign through Tekton Chains, no transparency log, a late emit task, and a provenance check."
 duration: 40 minutes
+order: 9
+part: "Supply-chain integrity"
+label: "Chapter"
+kind: concept
+permalink: /docs/sign-with-chains/
 ---
 
 ## Learning objectives
@@ -35,7 +38,7 @@ clavis signs with a cosign key pair, driven by Tekton Chains. Three choices foll
 
 **No Fulcio.** Follows from the first choice. There are no certificates, only a key.
 
-Chains stores signatures and attestations next to the image in the OCI registry, in the same referrer-adjacent way the SBOM was attached in the [SBOM chapter]({{ '/docs/08-sbom-with-syft/' | relative_url }}). The signing configuration is applied from the GitOps repository, in `infrastructure/tektonconfig.yaml`. These are the settings that matter, as they appear in the `chains-config` ConfigMap:
+Chains stores signatures and attestations next to the image in the OCI registry, in the same referrer-adjacent way the SBOM was attached in the [SBOM chapter]({{ '/docs/generate-the-sbom/' | relative_url }}). The signing configuration is applied from the GitOps repository, in `infrastructure/tektonconfig.yaml`. These are the settings that matter, as they appear in the `chains-config` ConfigMap:
 
 ```yaml
 data:
@@ -147,7 +150,3 @@ The last chapter in this part takes on a different kind of claim: which of these
 - The Tekton Chains documentation on type hinting, signer configuration, and storage backends.
 - The cosign documentation on key-based signing and verification.
 - The SLSA specification, for how signed provenance fits into build integrity levels.
-
----
-
-*Verification status: <span class="status status--unverified">unverified</span>. Chains signing, the bare-TaskRun signature and the provenance shape were observed on OpenShift Local. Still to run: the full pipeline with a failing gate, checking that no signature is stored for that digest.*

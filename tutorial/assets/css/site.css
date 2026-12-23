@@ -902,3 +902,9 @@ table :is(th, td) code {
 
 .demo-index-table td { vertical-align: middle; }
 .demo-index-table__num { font-family: var(--font-mono); font-weight: 700; color: var(--accent); }
+
+/* Pages marked status: in-progress are listed but not linked. */
+.card--pending { opacity: .6; cursor: default; border-style: dashed; }
+.card--pending:hover { transform: none; box-shadow: none; }
+.toc-list__pending { display: flex; gap: var(--space-3); align-items: baseline; font-weight: 600; color: var(--ink-muted); }
+.toc-list__meta { font-family: var(--font-mono); font-size: .8rem; color: var(--ink-muted); font-weight: 400; margin-left: auto; white-space: nowrap; }

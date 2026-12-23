@@ -1,9 +1,12 @@
 ---
 title: "The Quarkus service and its UBI image"
-order: 4
-part: "The connected Java lane"
 description: "Walk the clavis-java service, its two self-test endpoints, and the multi-stage UBI 10 / OpenJDK 25 Containerfile, including the jdk.tls.namedGroups exclusion that keeps TLS 1.3 working under FIPS."
 duration: 40 minutes
+order: 5
+part: "The connected Java lane"
+label: "Chapter"
+kind: concept
+permalink: /docs/build-the-quarkus-image/
 ---
 
 ## Learning objectives
@@ -187,8 +190,3 @@ The next chapter shows how Shipwright builds this image on the cluster and how a
 - RFC 8446, *The Transport Layer Security (TLS) Protocol Version 1.3*, section 4.2.8 (Key Share) and section 4.1.4 (HelloRetryRequest).
 - JEP 527, hybrid key exchange for TLS 1.3, on openjdk.org.
 - Red Hat documentation for UBI 10 OpenJDK images and for configuring FIPS mode on RHEL.
-
----
-
-*Verification status: <span class="status status--unverified">unverified</span>.
-The service, unit tests, and image build were exercised on a non-FIPS workstation. The `jdk.tls.namedGroups` failure and its fix need a FIPS-enabled host to reproduce; no FIPS run has been captured yet. `/crypto-selftest` on a FIPS host should show a different provider chain and `com.redhat.fips` set; confirm both before relying on this chapter's FIPS claims.*

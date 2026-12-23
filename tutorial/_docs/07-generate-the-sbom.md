@@ -1,9 +1,12 @@
 ---
 title: "SBOM with Syft"
-order: 8
-part: Supply-chain integrity
 description: "Generate an SPDX JSON software bill of materials for an image addressed by digest, and store it beside that image in the registry under a tag derived from the digest."
 duration: 30 minutes
+order: 7
+part: "Supply-chain integrity"
+label: "Chapter"
+kind: concept
+permalink: /docs/generate-the-sbom/
 ---
 
 ## Learning objectives
@@ -23,7 +26,7 @@ By the end of this chapter you can:
 
 The build chapters produced an image. A scanner can tell you what is vulnerable in it today, but only an inventory tells you what is in it at all, and it lets you answer the next CVE question without rebuilding anything. This chapter adds that inventory as a pipeline task and stores it where the image lives, so the two cannot drift apart.
 
-The task is `tekton/tasks/syft-sbom.yaml` in the [clavis-java repository](https://github.com/patterncatalyst/clavis-java). The later chapters on the [scan gate]({{ '/docs/09-the-scan-gate/' | relative_url }}) and [signing design]({{ '/docs/10-signing-design/' | relative_url }}) depend on the digest-addressed handoff that this task also uses.
+The task is `tekton/tasks/syft-sbom.yaml` in the [clavis-java repository](https://github.com/patterncatalyst/clavis-java). The later chapters on the [scan gate]({{ '/docs/scan-gate/' | relative_url }}) and [signing design]({{ '/docs/sign-with-chains/' | relative_url }}) depend on the digest-addressed handoff that this task also uses.
 
 ## What the task consumes
 
@@ -168,7 +171,3 @@ The next chapter adds the gate that decides whether this image is allowed to con
 - Anchore's Syft documentation for supported sources and cataloguers.
 - The ORAS project documentation for `push`, `attach`, and `pull`.
 - The Sigstore cosign documentation, for the `sha256-<digest>.sig` tag convention.
-
----
-
-*Verification status: <span class="status status--verified">verified on OpenShift Local 4.22.14</span>. Syft read the image from the internal registry with the `clavis-registry-auth` credentials, and the push stored `sha256-<hex>.sbom` beside it. `oras attach` was refused there, which is why the task pushes by tag.*

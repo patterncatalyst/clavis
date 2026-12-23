@@ -1,9 +1,12 @@
 ---
 title: "The scan gate"
-order: 9
-part: Supply-chain integrity
 description: "Fail the pipeline on fixable vulnerabilities with roxctl image check, run it against an offline vulnerability database in the air gap, and understand why the gate fails open when Central has no enforced policy."
 duration: 40 minutes
+order: 8
+part: "Supply-chain integrity"
+label: "Chapter"
+kind: concept
+permalink: /docs/scan-gate/
 ---
 
 ## Learning objectives
@@ -120,7 +123,3 @@ The next chapter explains why the emit task comes after this gate, and how that 
 
 - The StackRox and Red Hat Advanced Cluster Security documentation for `roxctl image check`, build-stage policies, and offline vulnerability updates.
 - NIST SP 800-190, Application Container Security Guide, on image vulnerability management.
-
----
-
-*Verification status: <span class="status status--verified">Java lane verified on OpenShift Local 4.22.14</span> with Red Hat Advanced Cluster Security 5.0.2. The gate passes a patched image and fails one with a fixable Important CVE, and a failed gate leaves nothing signed: `emit-image` is skipped, Chains produces no signature, and a Deployment of that digest is denied with "clavis: image not signed by the Chains key". The Python variant has not run on a cluster yet.*
