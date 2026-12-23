@@ -75,6 +75,26 @@ info "syft, oras and pypiserver are built on this cluster at the checked-out cla
 GITOPS_REV="$(git -C "$CLAVIS_HOME/clavis-gitops" rev-parse HEAD 2>/dev/null || echo '<clavis-gitops commit>')"
 run oc apply -f "$CLAVIS_HOME/clavis-java/shipwright/clusterbuildstrategy-buildah.yaml"
 run oc apply -k "$CLAVIS_HOME/clavis-gitops/tools"
+info "Only members of clavis-release-admins may build and record the tool images or change a gated pipeline, so you join that group. Admission sees the membership once your login picks it up, within about two minutes."
+ME="$(oc whoami 2>/dev/null || echo '<you>')"
+if [ "$EXPLAIN" != "1" ] && oc get group clavis-release-admins >/dev/null 2>&1; then
+    run oc adm groups add-users clavis-release-admins "$ME"
+else
+    run oc adm groups new clavis-release-admins "$ME"
+fi
+if [ "$EXPLAIN" != "1" ]; then
+    # A server-side dry run of a write to the record: admitted once admission sees the group.
+    admitted=""
+    for _ in $(seq 1 36); do
+        if oc patch configmap clavis-tool-images -n clavis-tools --type merge -p '{}' --dry-run=server >/dev/null 2>&1; then
+            admitted=yes
+            break
+        fi
+        sleep 5
+    done
+    [ -n "$admitted" ] || { fail "admission still does not see $ME in clavis-release-admins after 3 minutes"; exit 1; }
+    ok "admission sees $ME in clavis-release-admins"
+fi
 run "$CLAVIS_HOME/clavis-gitops/tools/build-tools.sh" "$GITOPS_REV"
 apply_with_tool_images "$CLAVIS_HOME/clavis-gitops/infrastructure" --server-side --force-conflicts
 run oc get pods -n "$CLAVIS_NS_HIGH"
