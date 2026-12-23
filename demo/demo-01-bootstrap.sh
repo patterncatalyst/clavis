@@ -76,7 +76,7 @@ GITOPS_REV="$(git -C "$CLAVIS_HOME/clavis-gitops" rev-parse HEAD 2>/dev/null || 
 run oc apply -f "$CLAVIS_HOME/clavis-java/shipwright/clusterbuildstrategy-buildah.yaml"
 run oc apply -k "$CLAVIS_HOME/clavis-gitops/tools"
 info "Only members of clavis-release-admins may build and record the tool images or change a gated pipeline, so you join that group. Admission sees the membership once your login picks it up, within about two minutes."
-if [ "$EXPLAIN" = "1" ]; then ME="$(oc whoami 2>/dev/null || echo '<you>')"; else ME="$(oc whoami)"; fi
+if [ "$EXPLAIN" = "1" ]; then ME="$(oc whoami 2>/dev/null || echo '<you>')"; else ME="$(oc whoami)" || { fail "oc whoami failed; log in with oc login first"; exit 1; }; fi
 if [ "$EXPLAIN" != "1" ] && oc get group clavis-release-admins >/dev/null 2>&1; then
     run oc adm groups add-users clavis-release-admins "$ME"
 else
