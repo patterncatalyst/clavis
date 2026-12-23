@@ -39,7 +39,7 @@ Read Figure 1.1 clockwise from the top.
 7. **Observe.** Both services emit OpenTelemetry traces and metrics, so you can see the new image serving traffic.
 8. **Close.** The scanner re-checks the digest that is now running. If it is clean, the loop is closed. If it is not, the finding is still open and the loop runs again.
 
-The codename means "key": the design depends on key-based cosign signing through Tekton Chains rather than keyless signing, because keyless signing needs a public transparency log that an air-gapped site cannot reach. [Signing design]({{ '/docs/sign-with-chains/' | relative_url }}) covers that choice.
+The codename means "key": the design depends on key-based cosign signing through Tekton Chains rather than keyless signing, because keyless signing needs a public transparency log that an air-gapped site cannot reach. [Sign with Tekton Chains]({{ '/docs/sign-with-chains/' | relative_url }}) covers that choice.
 
 ## The four repos
 

@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 360" font-family="'Red Hat Text', system-ui, sans-serif" role="img">
+<defs><marker id="a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#555"/></marker><marker id="am" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#b8650a"/></marker></defs>
+<rect x="20" y="40" width="1060" height="300" rx="12" fill="#fafafa" stroke="#ddd"/>
+<text x="32" y="60" font-size="12" font-weight="700" fill="#888">Repository clavis/clavis-java in the internal registry</text>
+<rect x="330" y="80" width="440" height="65" rx="9" fill="#fff8ef" stroke="#e8870c" stroke-width="2"/>
+<text x="550.0" y="110.5" font-size="13.5" font-weight="700" fill="#111111" text-anchor="middle">Image manifest</text>
+<text x="550.0" y="127.5" font-size="11.5" fill="#555555" text-anchor="middle">sha256:f4443d5a...</text>
+<rect x="840" y="80" width="220" height="65" rx="9" fill="#f4f4f4" stroke="#888888" stroke-width="1.5"/>
+<text x="950.0" y="110.5" font-size="13.5" font-weight="700" fill="#111111" text-anchor="middle">Tag 538e086...</text>
+<text x="950.0" y="127.5" font-size="11.5" fill="#555555" text-anchor="middle">the commit; moves on rebuild</text>
+<rect x="40" y="240" width="320" height="70" rx="9" fill="#ffffff" stroke="#111111" stroke-width="2"/>
+<text x="200.0" y="273.0" font-size="13.5" font-weight="700" fill="#111111" text-anchor="middle">sha256-f4443d5a....sbom</text>
+<text x="200.0" y="290.0" font-size="11.5" fill="#555555" text-anchor="middle">SPDX SBOM, pushed by syft-sbom</text>
+<rect x="390" y="240" width="320" height="70" rx="9" fill="#ffffff" stroke="#111111" stroke-width="2"/>
+<text x="550.0" y="273.0" font-size="13.5" font-weight="700" fill="#111111" text-anchor="middle">sha256-f4443d5a....sig</text>
+<text x="550.0" y="290.0" font-size="11.5" fill="#555555" text-anchor="middle">signature, pushed by Chains</text>
+<rect x="740" y="240" width="320" height="70" rx="9" fill="#ffffff" stroke="#111111" stroke-width="2"/>
+<text x="900.0" y="273.0" font-size="13.5" font-weight="700" fill="#111111" text-anchor="middle">sha256-f4443d5a....att</text>
+<text x="900.0" y="290.0" font-size="11.5" fill="#555555" text-anchor="middle">provenance, pushed by Chains</text>
+<path d="M200,240 L420,145" fill="none" stroke="#b8650a" stroke-width="2" marker-end="url(#am)"/>
+<path d="M550,240 L550,145" fill="none" stroke="#b8650a" stroke-width="2" marker-end="url(#am)"/>
+<text x="556.0" y="186.5" font-size="11" fill="#ffffff" stroke="#ffffff" stroke-width="3" paint-order="stroke" text-anchor="middle">tag named by the digest</text>
+<text x="556.0" y="186.5" font-size="11" fill="#b8650a" text-anchor="middle">tag named by the digest</text>
+<path d="M900,240 L680,145" fill="none" stroke="#b8650a" stroke-width="2" marker-end="url(#am)"/>
+<path d="M840,112 L770,112" fill="none" stroke="#555" stroke-width="2" marker-end="url(#a)"/>
+</svg>

@@ -28,10 +28,10 @@ FIPS-mode behavior needs a FIPS host, so the local checks do not cover it.
 
 ## Chapters that use it
 
-- [The Quarkus service and its UBI image]({{ '/docs/build-the-quarkus-image/' | relative_url }}): the app and the Containerfile.
-- [Shipwright and Tekton for the Java build]({{ '/docs/run-the-java-pipeline/' | relative_url }}): the `shipwright/` and `tekton/` manifests.
+- [Build the Quarkus image]({{ '/docs/build-the-quarkus-image/' | relative_url }}): the app and the Containerfile.
+- [Run the Java pipeline]({{ '/docs/run-the-java-pipeline/' | relative_url }}): the `shipwright/` and `tekton/` manifests.
 - [SBOM with Syft]({{ '/docs/generate-the-sbom/' | relative_url }}): the SBOM task.
 - [The scan gate]({{ '/docs/scan-gate/' | relative_url }}): the gate task and what it depends on.
-- [Signing design]({{ '/docs/sign-with-chains/' | relative_url }}): why image emission is a separate task that runs after the gate.
+- [Sign with Tekton Chains]({{ '/docs/sign-with-chains/' | relative_url }}): why image emission is a separate task that runs after the gate.
 
 Back to [all examples]({{ '/examples/' | relative_url }}).

@@ -153,6 +153,7 @@ Syft writes the SBOM, ORAS pushes it next to the image, and pypiserver runs the 
 tools/with-tool-images.sh infrastructure/ | oc apply --server-side --force-conflicts -f -
 oc rollout status deploy/pypi-mirror -n clavis-highside --timeout=300s
 oc get pods -n clavis-highside
+oc patch configs.imageregistry.operator.openshift.io/cluster --type=merge -p '{"spec":{"defaultRoute":true}}'
 ```
 
 Expected output (the apply lists 32 objects; the middle is cut here, and your pod name and age differ):
@@ -175,9 +176,10 @@ route.route.openshift.io/pypi-mirror serverside-applied
 deployment "pypi-mirror" successfully rolled out
 NAME                          READY   STATUS    RESTARTS   AGE
 pypi-mirror-9d6f9c87d-ghrqh   1/1     Running   0          56m
+config.imageregistry.operator.openshift.io/cluster patched (no change)
 ```
 
-This creates the namespaces `clavis`, `clavis-highside` and `clavis-apps`, the high-side build identity, the PyPI mirror, the NetworkPolicies that cut `clavis-highside` off from the internet, the admission policies that hold the pipelines to their reviewed definitions, and the Tekton Chains settings. The manifests in git name `clavis-tools/pypiserver` without a digest. `with-tool-images.sh` adds the digest from step 5, after checking that a Succeeded BuildRun built it from this repository at the recorded commit, and refuses to render an image it has no digest for. Policy `clavis-tool-images-recorded` then refuses any pod in the lane namespaces that runs a `clavis-tools` image by a digest that is not in the record.
+This creates the namespaces `clavis`, `clavis-highside` and `clavis-apps`, the high-side build identity, the PyPI mirror, the NetworkPolicies that cut `clavis-highside` off from the internet, the admission policies that hold the pipelines to their reviewed definitions, and the Tekton Chains settings. The manifests in git name `clavis-tools/pypiserver` without a digest. `with-tool-images.sh` adds the digest from step 5, after checking that a Succeeded BuildRun built it from this repository at the recorded commit, and refuses to render an image it has no digest for. Policy `clavis-tool-images-recorded` then refuses any pod in the lane namespaces that runs a `clavis-tools` image by a digest that is not in the record. The last command turns on the internal registry's default route, which the SBOM, signing and admission modules use to read images from your workstation. OpenShift Local already has it on, so it reports no change; on another cluster it exposes the registry on the cluster's ingress.
 
 ## Step 7: Create the signing key and registry credentials
 
@@ -200,7 +202,7 @@ secret/clavis-registry-auth in clavis (clavis-registry, expires 2026-12-30T19:40
 secret/clavis-registry-auth in clavis-highside (clavis-builder, expires 2026-12-30T19:40:54Z)
 ```
 
-`signing-key.sh` generates an ECDSA P-256 key with `openssl genpkey` in your shell's memory and writes it, unencrypted, as `x509.pem` into Secret `signing-secrets` in `openshift-pipelines`, where Chains reads it. The public half goes beside it as `cosign.pub`. The private key never touches your disk or appears in the output. The script then replaces the Chains controller pod and waits until the new pod has the key mounted, because the Pipelines operator undoes a plain rollout restart. It refuses to overwrite an existing key; `--replace` rotates one. [Signing design]({{ '/docs/sign-with-chains/' | relative_url }}) explains the signing itself.
+`signing-key.sh` generates an ECDSA P-256 key with `openssl genpkey` in your shell's memory and writes it, unencrypted, as `x509.pem` into Secret `signing-secrets` in `openshift-pipelines`, where Chains reads it. The public half goes beside it as `cosign.pub`. The private key never touches your disk or appears in the output. The script then replaces the Chains controller pod and waits until the new pod has the key mounted, because the Pipelines operator undoes a plain rollout restart. It refuses to overwrite an existing key; `--replace` rotates one. [Sign with Tekton Chains]({{ '/docs/sign-with-chains/' | relative_url }}) explains the signing itself.
 
 `registry-auth.sh` gives each build namespace a short-lived token for the internal registry, which the SBOM step uses to read the image and push the SBOM. The tokens expire after seven days; run the script again to renew them.
 

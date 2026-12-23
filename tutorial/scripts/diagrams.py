@@ -141,12 +141,111 @@ def platform_bootstrap_order():
     g.emit("platform-bootstrap-order", 1200, 415, bands=bands, nodes=nodes, edges=edges)
 
 
+def sbom_tag_by_digest():
+    bands = [
+        {"x": 20, "y": 40, "w": 1060, "h": 300, "label": "Repository clavis/clavis-java in the internal registry", "fill": "#fafafa"},
+    ]
+    nodes = [
+        {"x": 330, "y": 80, "w": 440, "h": 65, "style": "accent", "lines": ["Image manifest", "sha256:f4443d5a..."]},
+        {"x": 840, "y": 80, "w": 220, "h": 65, "style": "muted", "lines": ["Tag 538e086...", "the commit; moves on rebuild"]},
+        {"x": 40, "y": 240, "w": 320, "h": 70, "style": "box", "lines": ["sha256-f4443d5a....sbom", "SPDX SBOM, pushed by syft-sbom"]},
+        {"x": 390, "y": 240, "w": 320, "h": 70, "style": "box", "lines": ["sha256-f4443d5a....sig", "signature, pushed by Chains"]},
+        {"x": 740, "y": 240, "w": 320, "h": 70, "style": "box", "lines": ["sha256-f4443d5a....att", "provenance, pushed by Chains"]},
+    ]
+    edges = [
+        {"x1": 200, "y1": 240, "x2": 420, "y2": 145, "amber": True},
+        {"x1": 550, "y1": 240, "x2": 550, "y2": 145, "amber": True, "label": "tag named by the digest"},
+        {"x1": 900, "y1": 240, "x2": 680, "y2": 145, "amber": True},
+        {"x1": 840, "y1": 112, "x2": 770, "y2": 112},
+    ]
+    g.emit("sbom-tag-by-digest", 1100, 360, bands=bands, nodes=nodes, edges=edges)
+
+
+def scan_gate_decision():
+    bands = [
+        {"x": 20, "y": 40, "w": 1140, "h": 330, "label": "One scan-gate run", "fill": "#fafafa"},
+        {"x": 330, "y": 70, "w": 470, "h": 150, "label": "RHACS Central (offline vulnerability data)", "fill": "#f1f5f9"},
+    ]
+    nodes = [
+        {"x": 40, "y": 110, "w": 250, "h": 70, "style": "box", "lines": ["roxctl image check", "repo@sha256:..."]},
+        {"x": 350, "y": 110, "w": 200, "h": 70, "style": "ink", "lines": ["Scanner V4", "packages and CVEs"]},
+        {"x": 580, "y": 110, "w": 200, "h": 70, "style": "ink", "lines": ["Build-stage policies", "enforced ones decide"]},
+        {"x": 860, "y": 90, "w": 280, "h": 70, "style": "muted", "lines": ["No enforced violation", "exit 0, emit-image runs"]},
+        {"x": 860, "y": 190, "w": 280, "h": 70, "style": "accent", "lines": ["Enforced violation", "exit 1, emit-image skipped"]},
+        {"x": 330, "y": 280, "w": 470, "h": 60, "style": "ghost", "lines": ["No enforced build-stage policy at all: every image passes"]},
+    ]
+    edges = [
+        {"x1": 290, "y1": 145, "x2": 350, "y2": 145},
+        {"x1": 550, "y1": 145, "x2": 580, "y2": 145},
+        {"x1": 780, "y1": 130, "x2": 860, "y2": 125},
+        {"x1": 780, "y1": 160, "x2": 860, "y2": 225, "amber": True},
+        {"x1": 680, "y1": 180, "x2": 680, "y2": 280},
+    ]
+    g.emit("scan-gate-decision", 1180, 390, bands=bands, nodes=nodes, edges=edges)
+
+
+def chains_sign_verify():
+    bands = [
+        {"x": 20, "y": 40, "w": 360, "h": 300, "label": "openshift-pipelines", "fill": "#fafafa"},
+        {"x": 420, "y": 40, "w": 360, "h": 300, "label": "Internal registry: clavis/clavis-java", "fill": "#fafafa"},
+        {"x": 820, "y": 40, "w": 360, "h": 300, "label": "Verifiers (public key only)", "fill": "#fafafa"},
+    ]
+    nodes = [
+        {"x": 40, "y": 80, "w": 320, "h": 65, "style": "box", "lines": ["Succeeded PipelineRun", "IMAGE_URL, IMAGE_DIGEST"]},
+        {"x": 40, "y": 180, "w": 320, "h": 65, "style": "accent", "lines": ["Chains controller", "signs with x509.pem"]},
+        {"x": 40, "y": 270, "w": 320, "h": 50, "style": "muted", "lines": ["Secret signing-secrets: x509.pem, cosign.pub"]},
+        {"x": 440, "y": 80, "w": 320, "h": 55, "style": "box", "lines": ["Image sha256:f4443d5a..."]},
+        {"x": 440, "y": 170, "w": 320, "h": 55, "style": "box", "lines": ["sha256-f4443d5a....sig", "signature"]},
+        {"x": 440, "y": 255, "w": 320, "h": 55, "style": "box", "lines": ["sha256-f4443d5a....att", "SLSA provenance of the run"]},
+        {"x": 840, "y": 120, "w": 320, "h": 65, "style": "ink", "lines": ["cosign verify, verify-attestation", "verify-signing.sh"]},
+        {"x": 840, "y": 230, "w": 320, "h": 65, "style": "ink", "lines": ["RHACS admission", "clavis-chains integration"]},
+    ]
+    edges = [
+        {"x1": 200, "y1": 145, "x2": 200, "y2": 180},
+        {"x1": 200, "y1": 270, "x2": 200, "y2": 245},
+        {"x1": 360, "y1": 200, "x2": 440, "y2": 197, "amber": True},
+        {"x1": 360, "y1": 230, "x2": 440, "y2": 282, "amber": True},
+        {"x1": 840, "y1": 152, "x2": 760, "y2": 197},
+        {"x1": 840, "y1": 262, "x2": 760, "y2": 197},
+    ]
+    g.emit("chains-sign-verify", 1200, 360, bands=bands, nodes=nodes, edges=edges)
+
+
+def admission_paths():
+    bands = [
+        {"x": 20, "y": 40, "w": 1160, "h": 380, "label": "A Deployment created in clavis-apps", "fill": "#fafafa"},
+    ]
+    nodes = [
+        {"x": 40, "y": 80, "w": 260, "h": 60, "style": "box", "lines": ["Image signed by the Chains key", "by digest"]},
+        {"x": 40, "y": 190, "w": 260, "h": 60, "style": "box", "lines": ["Image without that signature"]},
+        {"x": 40, "y": 300, "w": 260, "h": 70, "style": "box", "lines": ["Break-glass annotation", "admission.stackrox.io/break-glass"]},
+        {"x": 370, "y": 300, "w": 300, "h": 70, "style": "ink", "lines": ["ValidatingAdmissionPolicy", "only clavis-release-admins"]},
+        {"x": 370, "y": 80, "w": 300, "h": 170, "style": "ink", "lines": ["RHACS admission webhook", "signature verified by clavis-chains?", "fails closed"]},
+        {"x": 750, "y": 80, "w": 400, "h": 60, "style": "muted", "lines": ["Admitted, pod runs"]},
+        {"x": 750, "y": 190, "w": 400, "h": 60, "style": "accent", "lines": ["Denied: clavis: image not signed by the Chains key"]},
+        {"x": 750, "y": 300, "w": 400, "h": 70, "style": "accent", "lines": ["Anyone else: denied", "release admin: RHACS check bypassed"]},
+    ]
+    edges = [
+        {"x1": 300, "y1": 110, "x2": 370, "y2": 110},
+        {"x1": 300, "y1": 220, "x2": 370, "y2": 220},
+        {"x1": 300, "y1": 335, "x2": 370, "y2": 335},
+        {"x1": 670, "y1": 110, "x2": 750, "y2": 110},
+        {"x1": 670, "y1": 220, "x2": 750, "y2": 220, "amber": True},
+        {"x1": 670, "y1": 335, "x2": 750, "y2": 335, "amber": True},
+    ]
+    g.emit("admission-paths", 1200, 440, bands=bands, nodes=nodes, edges=edges)
+
+
 SPECS = {
     "lane-inputs": lane_inputs,
     "workstation-and-cluster": workstation_and_cluster,
     "tag-and-digest": tag_and_digest,
     "openssl-boundary": openssl_boundary,
     "platform-bootstrap-order": platform_bootstrap_order,
+    "sbom-tag-by-digest": sbom_tag_by_digest,
+    "scan-gate-decision": scan_gate_decision,
+    "chains-sign-verify": chains_sign_verify,
+    "admission-paths": admission_paths,
 }
 
 if __name__ == "__main__":

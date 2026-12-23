@@ -101,14 +101,14 @@ clavis was built for a public tutorial:
 - **Key-based signing.** Keyless signing needs a transparency log, which an
   air-gapped site cannot reach. clavis uses a cosign key held as a cluster
   Secret. A program with a reachable internal log, or a self-hosted sigstore,
-  would choose differently. [The productized path]({{ '/docs/productized-path/' | relative_url }})
+  would choose differently. [The productized path: RHTAP and Konflux]({{ '/docs/productized-path/' | relative_url }})
   covers that swap.
 - **Upstream components.** clavis uses upstream Shipwright and StackRox so the
   tutorial is reproducible without a subscription. A production program
   usually runs the supported distributions of both.
 - **The base image.** clavis builds on UBI. A program that wants a smaller
   runtime surface can adopt a minimal hardened base for the final stage, with a
-  FIPS condition covered in [Hummingbird]({{ '/docs/hummingbird/' | relative_url }}).
+  FIPS condition covered in [Project Hummingbird: a smaller runtime base]({{ '/docs/hummingbird/' | relative_url }}).
 
 ## What is demonstrable and what is not
 
