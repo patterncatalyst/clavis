@@ -55,6 +55,8 @@ Between them, `verify-bundle.sh` is the only path for bytes to cross. It checks 
 - Three claims wait for that cluster, and self-test endpoints make each one a single call.
 - Each lane may read only its own inputs, and the transfer gate is the one crossing point.
 
+Next, [Bootstrap the platform]({{ '/docs/bootstrap-the-platform/' | relative_url }}) brings up the cluster the hands-on modules run on.
+
 ## For deeper coverage
 
 - NIST, *Cryptographic Module Validation Program* (csrc.nist.gov), for what a validated module boundary covers.

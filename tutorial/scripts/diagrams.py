@@ -112,11 +112,41 @@ def openssl_boundary():
     g.emit("openssl-boundary", 1000, 350, bands=bands, nodes=nodes, edges=edges)
 
 
+def platform_bootstrap_order():
+    bands = [
+        {"x": 20, "y": 40, "w": 1160, "h": 120, "label": "Guards and identities first", "fill": "#fafafa"},
+        {"x": 20, "y": 190, "w": 1160, "h": 120, "label": "Then what they guard", "fill": "#fafafa"},
+    ]
+    nodes = [
+        {"x": 40, "y": 75, "w": 250, "h": 65, "style": "box", "lines": ["1. RHACS admission policy", "before the RHACS operator"]},
+        {"x": 330, "y": 75, "w": 250, "h": 65, "style": "box", "lines": ["2. Pinned operators", "GitOps, Pipelines, RHACS"]},
+        {"x": 620, "y": 75, "w": 250, "h": 65, "style": "box", "lines": ["3. Build strategy", "and the tool record"]},
+        {"x": 910, "y": 75, "w": 250, "h": 65, "style": "box", "lines": ["4. Release admins", "may write the record"]},
+        {"x": 910, "y": 225, "w": 250, "h": 65, "style": "accent", "lines": ["5. Tool images built", "digests recorded"]},
+        {"x": 620, "y": 225, "w": 250, "h": 65, "style": "box", "lines": ["6. Infrastructure", "rendered with the digests"]},
+        {"x": 330, "y": 225, "w": 250, "h": 65, "style": "box", "lines": ["7. Signing key", "and registry credentials"]},
+        {"x": 40, "y": 225, "w": 250, "h": 65, "style": "box", "lines": ["8. StackRox offline", "trusts the public key"]},
+        {"x": 40, "y": 340, "w": 1120, "h": 55, "style": "ink", "lines": ["Checkpoint: verify-tool-images.sh, verify-airgap.sh, verify-stackrox.sh"]},
+    ]
+    edges = [
+        {"x1": 290, "y1": 107, "x2": 330, "y2": 107},
+        {"x1": 580, "y1": 107, "x2": 620, "y2": 107},
+        {"x1": 870, "y1": 107, "x2": 910, "y2": 107},
+        {"x1": 1035, "y1": 140, "x2": 1035, "y2": 225, "amber": True},
+        {"x1": 910, "y1": 257, "x2": 870, "y2": 257},
+        {"x1": 620, "y1": 257, "x2": 580, "y2": 257},
+        {"x1": 330, "y1": 257, "x2": 290, "y2": 257},
+        {"x1": 165, "y1": 290, "x2": 165, "y2": 340},
+    ]
+    g.emit("platform-bootstrap-order", 1200, 415, bands=bands, nodes=nodes, edges=edges)
+
+
 SPECS = {
     "lane-inputs": lane_inputs,
     "workstation-and-cluster": workstation_and_cluster,
     "tag-and-digest": tag_and_digest,
     "openssl-boundary": openssl_boundary,
+    "platform-bootstrap-order": platform_bootstrap_order,
 }
 
 if __name__ == "__main__":
