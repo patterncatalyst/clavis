@@ -39,6 +39,11 @@ jobs:
       - name: Checker self-test
         working-directory: tutorial
         run: python3 scripts/test_check_modules.py
+      - name: Diagrams gallery matches the chapters
+        working-directory: tutorial
+        run: |
+          python3 -I scripts/build_diagrams_page.py .
+          git diff --exit-code -- diagrams.html || { echo "diagrams.html is stale: run scripts/build_diagrams_page.py . and commit it"; exit 1; }
 
   ci-ok:
     if: always()

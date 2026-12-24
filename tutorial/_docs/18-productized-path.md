@@ -20,7 +20,7 @@ By the end of this chapter you can:
 
 ## Diagram
 
-{% include excalidraw.html file="productized-swap" alt="Hand-rolled to productized mapping: StackRox to RHACS, Shipwright to OpenShift Builds, key-based cosign to Trusted Artifact Signer, with Konflux pipelines and Conforma above" caption="Figure 20.1: The productized swaps for the hand-rolled clavis components" %}
+{% include excalidraw.html file="productized-swap" alt="Hand-rolled to productized mapping: StackRox to RHACS, Shipwright to OpenShift Builds, key-based cosign to Trusted Artifact Signer, with Konflux pipelines and Conforma above" caption="Figure 18.1: The productized swaps for the hand-rolled clavis components" %}
 
 ## Why this matters
 

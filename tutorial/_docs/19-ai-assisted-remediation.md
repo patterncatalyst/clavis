@@ -21,7 +21,7 @@ By the end of this chapter you can:
 
 ## Diagram
 
-{% include excalidraw.html file="ai-remediation-overlay" alt="AI remediation overlay: the AI proposes changes at the edges, the policy engine runs gates at build, merge, and admission, and GitOps records each outcome, with one human review step" caption="Figure 21.1: AI proposes, the policy engine disposes, GitOps records" %}
+{% include excalidraw.html file="ai-remediation-overlay" alt="AI remediation overlay: the AI proposes changes at the edges, the policy engine runs gates at build, merge, and admission, and GitOps records each outcome, with one human review step" caption="Figure 19.1: AI proposes, the policy engine disposes, GitOps records" %}
 
 ## Why this matters
 

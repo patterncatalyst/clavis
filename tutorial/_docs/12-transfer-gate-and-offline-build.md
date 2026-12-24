@@ -21,7 +21,7 @@ By the end of this chapter you can:
 
 ## Diagram
 
-{% include excalidraw.html file="airgap-transfer-gate" alt="Three stages left to right. Low side: curate a mirror and a hashed lock file. Verified transfer gate: checksum and signature check on the bundle. High side: build with no index and required hashes from the internal mirror only." caption="Figure 7.1: Curate on the low side, verify at the gate, build on the high side from the mirror only." %}
+{% include excalidraw.html file="airgap-transfer-gate" alt="Three stages left to right. Low side: curate a mirror and a hashed lock file. Verified transfer gate: checksum and signature check on the bundle. High side: build with no index and required hashes from the internal mirror only." caption="Figure 12.1: Curate on the low side, verify at the gate, build on the high side from the mirror only." %}
 
 ## Why this matters
 
