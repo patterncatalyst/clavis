@@ -467,6 +467,29 @@ divider("09", "Lightwell remediated dependencies", "When the fix exists only on 
 
 {
   const s = S();
+  addDiagramSlide(s, "LIGHTWELL · BEYOND THE WORKSHOP", "Where clavis goes further", "lightwell-beyond-workshop",
+    "The workshop proves the chain on one connected cluster; clavis carries it to a FIPS cluster and an air gap.");
+  addNotes(s, "You do not need the Lightwell workshop for anything in this section, but people who have run it will ask how clavis compares. The middle column is common ground: pinned dependencies, an SBOM per image, a signed image by digest, Renovate configuration and Argo CD; in clavis, Renovate is configured but not running yet. The left column is what the workshop shows and clavis leaves out: keyless signing, a Conforma check, Trusted Profile Analyzer evidence, a verified base-image mirror and a hermetic Java build. The right column is what clavis adds. The Python lane builds on the high side with no network, after curation on the low side; the transfer gate is designed and ships as a stub today. The build follows FIPS constraints, and the site separates what OpenShift Local proves from what needs a FIPS cluster. roxctl image check stops a failing image before it is signed. Both projects check signatures at admission; clavis does it with RHACS against its key-based signer and guards the break-glass annotation with a ValidatingAdmissionPolicy. The scanner database loads without a network, and the design closes a finding only when the running digest is re-scanned clean; that post-delivery step is still being built.");
+}
+
+{
+  const s = S();
+  addContentTitle(s, "LIGHTWELL · BEYOND THE WORKSHOP", "How the two differ");
+  addStatusTable(s, [
+    { code: "Goal", name: "Teach the Red Hat supply-chain products", purpose: "Reference loop for FIPS and air-gapped clusters" },
+    { code: "Apps", name: "One Java application", purpose: "Java lane plus an air-gapped Python lane" },
+    { code: "Network", name: "Connected cluster", purpose: "Connected low side, disconnected high side" },
+    { code: "Signing", name: "Keyless by default, key-based shown", purpose: "Key-based only, transparency log off" },
+    { code: "Policy", name: "Conforma; signature checked at admission", purpose: "RHACS scan gate; RHACS signer check at admission" },
+    { code: "Evidence", name: "Trusted Profile Analyzer, OSV, OpenVEX", purpose: "SBOM and signatures as referrer tags" },
+    { code: "Deps", name: "In-cluster Nexus proxy", purpose: "Direct repositories; curated Python mirror" },
+  ], { colW: [1.8, 4.9, 5.39] });
+  addCaption(s, "Middle column: the Lightwell workshop. Right column: clavis.");
+  addNotes(s, "Read across a few rows rather than all of them. The workshop teaches the Red Hat products on a connected cluster with one Java application. clavis is a reference loop for clusters that are FIPS and air-gapped, so it has a second, disconnected lane. It signs with a key and the transparency log off because there is no certificate authority or log to reach on the high side, and it uses RHACS in two places: the scan gate in the pipeline and the signer check at admission, where the workshop also verifies signatures. Evidence stays in the registry as referrer tags next to the image. Where you need keyless signing, Conforma, Trusted Profile Analyzer with VEX, or a verified base-image mirror, the workshop and the productized path cover them.");
+}
+
+{
+  const s = S();
   addContentTitle(s, "CLOSING · TAKEAWAYS", "Key takeaways");
   addBullets(s, [
     "The loop is closed only when the running digest is re-scanned and the finding is gone.",

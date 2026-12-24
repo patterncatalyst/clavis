@@ -552,19 +552,74 @@ that covers the same ground and what differs.
 | 3. Golden-path source | Records the base digest and library versions in a Gitea repository; merges a Renovate pull request | [Build the Quarkus image]({{ '/docs/build-the-quarkus-image/' | relative_url }}) | Both use Renovate; the workshop runs it live, clavis ships the configuration |
 | 4. Hermetic build | Forbid-list for public fetches, prefetched dependencies, an egress NetworkPolicy on the build pod, a CycloneDX SBOM | [Building with no network]({{ '/docs/transfer-gate-and-offline-build/' | relative_url }}), [SBOM with Syft]({{ '/docs/generate-the-sbom/' | relative_url }}) | clavis makes only the Python lane hermetic (`--no-index --require-hashes`); its SBOMs are SPDX |
 | 5. Signing and policy | Keyless signing with Trusted Artifact Signer, a Conforma policy check, then a key-based variant for disconnected verification | [Sign with Tekton Chains]({{ '/docs/sign-with-chains/' | relative_url }}), [Enforce signed-only admission]({{ '/docs/signed-only-admission/' | relative_url }}) | clavis signs with a key only, and RHACS enforces the signer at admission |
-| 6. GitOps promotion | Argo CD deploys the signed digest to stage, then promotes the same digest to production | Argo CD delivery by digest | Same pattern; clavis adds Argo Rollouts |
+| 6. GitOps promotion | Argo CD deploys the signed digest to stage, then promotes the same digest to production, with the signature verified at admission | Argo CD delivery by digest | Same pattern; clavis adds Argo Rollouts |
 | 7. Compliance evidence | Stores SBOMs and the OSV advisory in Trusted Profile Analyzer; reads the OpenVEX statement and ACS results | [The scan gate]({{ '/docs/scan-gate/' | relative_url }}), [The productized path: RHTAP and Konflux]({{ '/docs/productized-path/' | relative_url }}) | clavis keeps evidence as referrer tags in the registry and has no VEX step |
 
-Two pieces inside those tracks have no clavis equivalent: choosing the
-remediated coordinate from the OSV record in track 2, and reading the OpenVEX
-statement in track 7. Those two are where Lightwell adds something clavis
-lacks, and they are the steps this appendix designs.
+Two pieces inside those tracks matter most for Lightwell, and clavis has
+neither yet: choosing the remediated coordinate from the OSV record in track 2,
+and reading the OpenVEX statement in track 7. The first is the step this
+appendix designs.
 
 The workshop signs keyless by default, and its track 5 also shows the
 key-based approach with `cosign sign --key ... --tlog-upload=false`, verified
 against a public key alone. Its cluster stays connected during that step, so
 it shows the mechanism rather than a disconnected run; the clavis Python lane
 and its transfer gate exercise the disconnected side.
+
+### Where clavis goes further
+
+{% include excalidraw.html file="lightwell-beyond-workshop" alt="Three columns. Workshop only: keyless signing with Trusted Artifact Signer and Rekor, a Conforma policy check, Trusted Profile Analyzer evidence, a verified base-image mirror, and a hermetic Java build. Both: pinned dependencies, an SBOM per image, a signed image by digest, Renovate configuration, and Argo CD by digest. clavis adds: an air-gapped Python lane with a stub transfer gate, FIPS constraints, a scan gate that fails the build, RHACS at admission with a guarded break-glass, offline vulnerability data, and a loop designed to close on the running digest." caption="Figure A.13: What the workshop covers, what both cover, and what clavis adds" %}
+
+The workshop proves the supply chain on one connected cluster. clavis carries
+the same ideas into the environments that make remediation hard: a FIPS
+cluster and an air gap.
+
+- **An air-gapped second lane.** The Python lane builds on the high side with
+  no network. Dependencies are curated on the low side, cross a transfer gate,
+  and install with `--no-index --require-hashes`. The offline install is real;
+  the gate that verifies bundles is designed, and the repository ships a stub
+  for it today. See
+  [Building with no network]({{ '/docs/transfer-gate-and-offline-build/' | relative_url }}).
+- **FIPS constraints in the build.** Images build from UBI, crypto wheels
+  compile against the system OpenSSL, application code avoids non-approved
+  hashing for security, and the Java runtime drops the TLS group that breaks a
+  FIPS handshake. The site separates what OpenShift Local proves from what
+  needs a FIPS cluster. See
+  [FIPS: provable and deferred]({{ '/docs/fips-provable-and-deferred/' | relative_url }}).
+- **A scan gate that stops the build.** `roxctl image check` runs in the
+  pipeline before signing, and a failing image is never signed. See
+  [The scan gate]({{ '/docs/scan-gate/' | relative_url }}).
+- **RHACS at admission, with a guarded break-glass.** Both projects check the
+  signature at admission. clavis does it with RHACS against its own key-based
+  signer, and a ValidatingAdmissionPolicy limits the break-glass annotation to
+  release administrators. See
+  [Enforce signed-only admission]({{ '/docs/signed-only-admission/' | relative_url }}).
+- **Vulnerability data without a network.** The RHACS scanner database is
+  downloaded as a bundle, checked against its checksum and loaded into
+  Central, with `roxctl` matching the Central version. See
+  [Bootstrap the platform]({{ '/docs/bootstrap-the-platform/' | relative_url }}).
+- **A loop that closes on what runs.** In the clavis design, a finding closes
+  when the running digest is re-scanned clean. The post-delivery re-scan is
+  still being built. See [The remediation loop]({{ '/docs/the-remediation-loop/' | relative_url }}).
+
+### How the two differ
+
+| | Lightwell workshop | clavis |
+|---|---|---|
+| Goal | Teach the Red Hat supply-chain products end to end | A reference loop for FIPS and air-gapped clusters |
+| Applications | One Java application | A Java lane and an air-gapped Python lane |
+| Network | Connected cluster | Connected low side, disconnected high side |
+| Signing | Keyless by default, key-based shown | Key-based only, transparency log off |
+| Policy | Conforma in the pipeline; signature checked at admission | RHACS scan gate in the pipeline; RHACS checks the key-based signer at admission |
+| Evidence | Trusted Profile Analyzer, with OSV and OpenVEX | SBOM and signatures as referrer tags in the registry |
+| SBOM format | CycloneDX | SPDX |
+| Dependencies | In-cluster Nexus proxy | Maven reads repositories directly; Python uses the curated mirror |
+
+The workshop covers ground clavis leaves out, among it keyless signing,
+Conforma policy, Trusted Profile Analyzer with a VEX step, a verified
+base-image mirror, and a hermetic Java build. Where you need those,
+follow the workshop, or see
+[The productized path: RHTAP and Konflux]({{ '/docs/productized-path/' | relative_url }}).
 
 ## For deeper coverage
 
