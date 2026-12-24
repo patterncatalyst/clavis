@@ -138,7 +138,7 @@ oc create secret generic lightwell-registry -n clavis \
 ```
 
 `secret-store-get` stands for your secret store's CLI; the `<( )` process
-substitution hands `oc` a pipe, not a file.
+substitution hands `oc` a pipe, so the value never touches disk.
 
 ## Finding the candidate
 
@@ -550,8 +550,8 @@ whether the result is allowed to run.
 - The Java pin is one explicit `dependencyManagement` entry plus a repository;
   the Python pin is one index-pinned package that crosses the transfer gate.
 - Lightwell's SLSA provenance is checked with cosign against published keys,
-  and the scan gate is the step to watch, because RHACS does not consume the
-  Lightwell advisory.
+  and the scan gate is the step to watch, because RHACS may not recognize the
+  Lightwell advisory, and that is unconfirmed.
 
 ## For deeper coverage
 
