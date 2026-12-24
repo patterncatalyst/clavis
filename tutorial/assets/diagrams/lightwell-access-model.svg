@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 430" font-family="'Red Hat Text', system-ui, sans-serif" role="img">
+<defs><marker id="a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#555"/></marker><marker id="am" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#b8650a"/></marker></defs>
+<rect x="20" y="40" width="1160" height="170" rx="12" fill="#fafafa" stroke="#ddd"/>
+<text x="32" y="60" font-size="12" font-weight="700" fill="#888">Build tools: registry service account</text>
+<rect x="20" y="240" width="1160" height="170" rx="12" fill="#fafafa" stroke="#ddd"/>
+<text x="32" y="260" font-size="12" font-weight="700" fill="#888">Automation: Hybrid Console service account</text>
+<rect x="40" y="90" width="260" height="90" rx="9" fill="#ffffff" stroke="#111111" stroke-width="2"/>
+<text x="170.0" y="133.0" font-size="13.5" font-weight="700" fill="#111111" text-anchor="middle">Username &lt;number&gt;|&lt;name&gt;</text>
+<text x="170.0" y="150.0" font-size="11.5" fill="#555555" text-anchor="middle">and token</text>
+<rect x="360" y="90" width="300" height="90" rx="9" fill="#f1f5f9" stroke="#64748b" stroke-width="2"/>
+<text x="510.0" y="133.0" font-size="13.5" font-weight="700" fill="#111111" text-anchor="middle">Cluster Secret, created</text>
+<text x="510.0" y="150.0" font-size="11.5" fill="#555555" text-anchor="middle">from the operator&#x27;s shell</text>
+<rect x="720" y="90" width="420" height="90" rx="9" fill="#f4f4f4" stroke="#888888" stroke-width="1.5"/>
+<text x="930.0" y="133.0" font-size="13.5" font-weight="700" fill="#111111" text-anchor="middle">packages.redhat.com/lightwell</text>
+<text x="930.0" y="150.0" font-size="11.5" fill="#555555" text-anchor="middle">Maven and Python repositories, basic auth</text>
+<rect x="40" y="290" width="260" height="90" rx="9" fill="#ffffff" stroke="#111111" stroke-width="2"/>
+<text x="170.0" y="333.0" font-size="13.5" font-weight="700" fill="#111111" text-anchor="middle">Client ID and secret</text>
+<text x="170.0" y="350.0" font-size="11.5" fill="#555555" text-anchor="middle">group role: Repositories viewer</text>
+<rect x="360" y="290" width="300" height="90" rx="9" fill="#f1f5f9" stroke="#64748b" stroke-width="2"/>
+<text x="510.0" y="333.0" font-size="13.5" font-weight="700" fill="#111111" text-anchor="middle">sso.redhat.com</text>
+<text x="510.0" y="350.0" font-size="11.5" fill="#555555" text-anchor="middle">client_credentials, ~15 min token</text>
+<rect x="720" y="290" width="420" height="90" rx="9" fill="#f4f4f4" stroke="#888888" stroke-width="1.5"/>
+<text x="930.0" y="333.0" font-size="13.5" font-weight="700" fill="#111111" text-anchor="middle">console.redhat.com Lightwell API</text>
+<text x="930.0" y="350.0" font-size="11.5" fill="#555555" text-anchor="middle">package versions, advisories</text>
+<path d="M300,135 L360,135" fill="none" stroke="#555" stroke-width="2" marker-end="url(#a)"/>
+<path d="M660,135 L720,135" fill="none" stroke="#555" stroke-width="2" marker-end="url(#a)"/>
+<path d="M300,335 L360,335" fill="none" stroke="#555" stroke-width="2" marker-end="url(#a)"/>
+<path d="M660,335 L720,335" fill="none" stroke="#555" stroke-width="2" marker-end="url(#a)"/>
+<text x="696.0" y="329.0" font-size="11" fill="#ffffff" stroke="#ffffff" stroke-width="3" paint-order="stroke" text-anchor="middle">bearer</text>
+<text x="696.0" y="329.0" font-size="11" fill="#555" text-anchor="middle">bearer</text>
+</svg>

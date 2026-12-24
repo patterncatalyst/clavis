@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 400" font-family="'Red Hat Text', system-ui, sans-serif" role="img">
+<defs><marker id="a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#555"/></marker><marker id="am" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#b8650a"/></marker></defs>
+<rect x="20" y="40" width="1160" height="340" rx="12" fill="#fafafa" stroke="#ddd"/>
+<text x="32" y="60" font-size="12" font-weight="700" fill="#888">Redeploy by digest</text>
+<rect x="40" y="90" width="240" height="80" rx="9" fill="#ffffff" stroke="#111111" stroke-width="2"/>
+<text x="160.0" y="128.0" font-size="13.5" font-weight="700" fill="#111111" text-anchor="middle">Signed digest</text>
+<text x="160.0" y="145.0" font-size="11.5" fill="#555555" text-anchor="middle">from the lane run</text>
+<rect x="320" y="90" width="260" height="80" rx="9" fill="#ffffff" stroke="#111111" stroke-width="2"/>
+<text x="450.0" y="128.0" font-size="13.5" font-weight="700" fill="#111111" text-anchor="middle">Pull request to</text>
+<text x="450.0" y="145.0" font-size="11.5" fill="#555555" text-anchor="middle">clavis-gitops: new digest</text>
+<rect x="620" y="90" width="240" height="80" rx="9" fill="#f1f5f9" stroke="#64748b" stroke-width="2"/>
+<text x="740.0" y="128.0" font-size="13.5" font-weight="700" fill="#111111" text-anchor="middle">Admission:</text>
+<text x="740.0" y="145.0" font-size="11.5" fill="#555555" text-anchor="middle">trusted signer</text>
+<rect x="900" y="90" width="260" height="80" rx="9" fill="#ffffff" stroke="#111111" stroke-width="2"/>
+<text x="1030.0" y="128.0" font-size="13.5" font-weight="700" fill="#111111" text-anchor="middle">Argo CD sync,</text>
+<text x="1030.0" y="145.0" font-size="11.5" fill="#555555" text-anchor="middle">Rollouts canary</text>
+<rect x="40" y="260" width="340" height="80" rx="9" fill="#fff8ef" stroke="#e8870c" stroke-width="2"/>
+<text x="210.0" y="298.0" font-size="13.5" font-weight="700" fill="#111111" text-anchor="middle">Canary fails analysis:</text>
+<text x="210.0" y="315.0" font-size="11.5" fill="#555555" text-anchor="middle">Rollouts aborts, old digest stays</text>
+<rect x="460" y="260" width="380" height="80" rx="9" fill="#ffffff" stroke="#111111" stroke-width="2"/>
+<text x="650.0" y="298.0" font-size="13.5" font-weight="700" fill="#111111" text-anchor="middle">Loop closed for this CVE</text>
+<text x="650.0" y="315.0" font-size="11.5" fill="#555555" text-anchor="middle">SBOM, scan, signature, commit</text>
+<rect x="900" y="260" width="260" height="80" rx="9" fill="#f4f4f4" stroke="#888888" stroke-width="1.5"/>
+<text x="1030.0" y="298.0" font-size="13.5" font-weight="700" fill="#111111" text-anchor="middle">Re-scan the running</text>
+<text x="1030.0" y="315.0" font-size="11.5" fill="#555555" text-anchor="middle">digest: finding gone</text>
+<path d="M280,130 L320,130" fill="none" stroke="#555" stroke-width="2" marker-end="url(#a)"/>
+<path d="M580,130 L620,130" fill="none" stroke="#555" stroke-width="2" marker-end="url(#a)"/>
+<path d="M860,130 L900,130" fill="none" stroke="#555" stroke-width="2" marker-end="url(#a)"/>
+<path d="M1030,170 L1030,260" fill="none" stroke="#555" stroke-width="2" marker-end="url(#a)"/>
+<text x="1036.0" y="209.0" font-size="11" fill="#ffffff" stroke="#ffffff" stroke-width="3" paint-order="stroke" text-anchor="middle">promote</text>
+<text x="1036.0" y="209.0" font-size="11" fill="#555" text-anchor="middle">promote</text>
+<path d="M940,170 L300,260" fill="none" stroke="#b8650a" stroke-width="2" marker-end="url(#am)"/>
+<text x="626.0" y="209.0" font-size="11" fill="#ffffff" stroke="#ffffff" stroke-width="3" paint-order="stroke" text-anchor="middle">abort</text>
+<text x="626.0" y="209.0" font-size="11" fill="#b8650a" text-anchor="middle">abort</text>
+<path d="M900,300 L840,300" fill="none" stroke="#555" stroke-width="2" marker-end="url(#a)"/>
+</svg>

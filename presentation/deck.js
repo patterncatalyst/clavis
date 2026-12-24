@@ -14,10 +14,11 @@ const {
 } = H;
 
 // Output filename - bump the major on a new section, .x on a fix.
-const OUT = require("path").join(__dirname, "clavis-r00.0.pptx");
-const REV = "r00.0";
+const OUT = require("path").join(__dirname, "clavis-r01.0.pptx");
+const REV = "r01.0";
 
 const pres = newDeck();
+pres.title = "clavis: a closed-loop vulnerability remediation supply chain";
 let pageNum = 0;
 
 function S() {                       // new content slide with footer (page no. + logo)
@@ -58,8 +59,9 @@ function divider(code, title, subtitle, notes) {   // section divider slide
     "Delivery on the cluster",
     "The walkthrough demo",
     "In the field and productized paths",
+    "Lightwell remediated dependencies",
   ], { fontSize: 20 });
-  addNotes(s, "Eight parts, in the order a fixed image travels. Orientation sets up the loop and the four repositories. Foundations covers the pinned versions that make every later step repeatable. The two lane sections cover the connected Java build and the air-gapped Python build. Integrity covers the SBOM, the scan gate, signing, and the line between what a CRC node can prove and what needs a FIPS cluster. Delivery covers admission, GitOps, and the canary. Then we run the walkthrough, and finish with where the pattern applies in the field. Roughly thirty minutes of concepts, twenty on the walkthrough, and a short close.");
+  addNotes(s, "Nine parts, in the order a fixed image travels. Orientation sets up the loop and the four repositories. Foundations covers the pinned versions that make every later step repeatable. The two lane sections cover the connected Java build and the air-gapped Python build. Integrity covers the SBOM, the scan gate, signing, and the line between what a CRC node can prove and what needs a FIPS cluster. Delivery covers admission, GitOps, and the canary. Then we run the walkthrough, finish with where the pattern applies in the field, and close with Lightwell remediated dependencies for fixes that exist only on a line you cannot take. Roughly thirty minutes of concepts, twenty on the walkthrough, and a short close.");
 }
 
 divider("01", "Orientation", "The remediation loop, the four repos, and what runs where.",
@@ -285,6 +287,182 @@ divider("08", "In the field and productized paths", "Where the pattern applies i
   addDiagramSlide(s, "FIELD · AI-ASSISTED", "AI-assisted remediation", "ai-remediation-overlay",
     "An AI assistant proposes the fix; the same gate, signing, and re-scan decide whether it counts.");
   addNotes(s, "An AI assistant can sit on top of the loop to propose the version bump or the patch. The important property is that it only proposes. The same scan gate, signing, admission, and re-scan decide whether the change is accepted, so the assistant gets no special trust. The loop is closed by the running digest being re-scanned, not by anyone's confidence in the suggestion.");
+}
+
+// ---- Lightwell remediated dependencies ----------------------------------------
+divider("09", "Lightwell remediated dependencies", "When the fix exists only on a line you cannot take: where a remediated build enters the loop.",
+  "This section covers the case the loop so far assumes away: a CVE whose fix exists upstream only on a release line you cannot move to. Lightwell supplies a security-only backport on the line you run. Everything in this section is the integration design from the tutorial's appendix. The clavis steps are the ones the earlier sections ran; the Lightwell steps follow the Red Hat Lightwell Network documentation and the public Lightwell workshop, and the configuration has not been run against the Lightwell repositories in this project. Tell the audience this before the first slide.");
+
+{
+  const s = S();
+  addContentTitle(s, "LIGHTWELL · WHAT IT IS", "Security-only fixes on the line you already run");
+  addBullets(s, [
+    "A Red Hat and IBM initiative that maintains third-party application dependencies and their transitive dependencies.",
+    "Backports a security fix onto the exact upstream version you ship: 3.14.0 becomes 3.14.0.rhlw-00001.",
+    "Signed artifacts with SLSA build provenance, in each ecosystem's native repository format.",
+    "Every fix ships with an OSV record naming the fixed version and an OpenVEX statement by package URL.",
+  ], { fontSize: 17 });
+  addNotes(s, "The public Lightwell workshop describes Lightwell as the Red Hat and IBM initiative that maintains third-party application dependencies: libraries, frameworks, build tools and the transitive dependencies they pull in. The output is narrow: a security-only fix on the version you already run, marked with an rhlw suffix and a counter. The artifacts are signed with SLSA provenance, and each fix comes with an advisory. The OSV record's fixed event names the remediated version, and the OpenVEX document marks the upstream coordinate affected and the remediated one fixed. The example coordinate on this slide is the workshop's own.");
+}
+
+{
+  const s = S();
+  addDiagramSlide(s, "LIGHTWELL · WHERE IT FITS", "One decision changes", "lightwell-loop-branch",
+    "If upstream has a fix you can take, Renovate bumps it. If not, pin the remediated build. Both join the same path.");
+  addNotes(s, "Lightwell changes exactly one decision in the loop. When RHACS reports a CVE on a package a lane ships, ask whether upstream has fixed it on a line you can take. If yes, Renovate proposes the bump and nothing in this section applies. If no, because the fix needs a major-version jump, or a framework pins the library, or a partner certified one build, the Lightwell remediated build is the fix. From the pin onward, the pass is identical: build, gate, sign, deliver, re-scan.");
+}
+
+{
+  const s = S();
+  addDiagramSlide(s, "LIGHTWELL · WHERE IT FITS", "Lightwell supplies the input; clavis decides", "lightwell-fit",
+    "The remediated build enters through an internal repository; the scan gate is the step to watch.");
+  addNotes(s, "Left side: Lightwell backports the fix onto your line and publishes the remediated build with its advisory. Right side: clavis pulls it through a repository into the lane build, then runs the scan gate, Chains signing and admission exactly as before. The amber arrow is the open question. RHACS matches components against its own vulnerability data, and the workshop says ACS does not consume the Lightwell advisory. So a scanner that keys the CVE on the upstream line can still flag the remediated build. We come back to that on the retest slide.");
+}
+
+{
+  const s = S();
+  addDiagramSlide(s, "LIGHTWELL · REPOSITORIES", "Validated, Remediated, Predisclosure", "lightwell-repo-tiers",
+    "Remediated is the tier for a pin; the counter after .rhlw- increases with each fix on the same version.");
+  addNotes(s, "Each ecosystem gets three repositories. Validated holds upstream versions rebuilt by Red Hat, for when you want verified builds but no patch yet. Remediated holds backported fixes for the exact versions you run; that is the one this section uses. Predisclosure holds fixes for vulnerabilities not yet public, and those fixes are promoted to Remediated on disclosure; the documentation notes it is not in every membership. The suffix is a counter: rhlw-00001 is the first Lightwell build with security patches on that version, rhlw-00002 the next. Predisclosure adds another suffix on top. Python packages follow Python's version rules, so read the exact version from the index before pinning.");
+}
+
+{
+  const s = S();
+  addDiagramSlide(s, "LIGHTWELL · ACCESS", "Two credentials, two purposes", "lightwell-access-model",
+    "Builds need only the registry service account. The API account is for finding candidates and reading advisories.");
+  addNotes(s, "This is where teams get confused, so be precise. The repositories on packages.redhat.com take a registry service account: a username in the form number, pipe, name, where the whole string is the username, and a token as the password, sent as basic auth. That is all the builds need. The Lightwell API on console.redhat.com takes a different credential: a Hybrid Console service account in a User Access group with the Repositories viewer role. Its client ID and secret are exchanged at Red Hat SSO for a bearer token that lasts about fifteen minutes. The documentation's examples write credentials to a netrc file; clavis keeps them off disk. They live in a secret store, reach the cluster as Secrets the operator creates from their own shell, feeding each value through a pipe rather than --from-literal so it stays out of the process list and shell history, and reach the build only as a secret mount or environment variables.");
+}
+
+{
+  const s = S();
+  addDiagramSlide(s, "LIGHTWELL · FIND THE CANDIDATE", "Compare what ships with what is remediated", "lightwell-find-candidate",
+    "Match the whole version: 2.21.8.rhlw-00001 fits a shipped 2.21.8; 2.21.80.rhlw-00001 does not.");
+  addNotes(s, "Start from the resolved versions the lanes ship, not from the source files. For Python that is every package in uv.lock. For Java it is the resolved runtime list from mvn dependency:list, because the Quarkus BOM sets most versions. Then look each one up in the Remediated repository, either through the repository listings with the registry credential, maven-metadata.xml for Maven and the simple index for Python, or through the Lightwell API with the console credential, where package_versions filters by ecosystem, name and security level, and resolves_cve_id starts from the CVE. A candidate is a remediated version on the shipped line. Before pinning, read the advisory and confirm the fixed event names it and the CVE is the one RHACS reported.");
+}
+
+{
+  const s = S();
+  addDiagramSlide(s, "LIGHTWELL · JAVA LANE", "Move one version, add one repository", "lightwell-java-pin",
+    "The explicit entry overrides the BOM for one artifact; the credential exists only during the build step.");
+  addNotes(s, "In the Java lane most versions come from the Quarkus BOM. An explicit entry in the project's own dependencyManagement overrides the version an imported BOM sets, so the pin moves one library and leaves the rest of the BOM alone. Maven resolves the rhlw version only if it can reach the Remediated repository, so settings.xml adds it next to Maven Central, with the credential read from environment variables. The image builds inside a Containerfile, so the design adds a secret volume and --secret flags to the Shipwright build strategy, and the Containerfile mounts one secret file per value, readable by the non-root build user, only for the mvn step. Nothing lands in a layer. The variables live only in the mvn process tree, so keep the plugin set small and never run that step with mvn -X or set -x. This build runs on the low side, the only place the repository is reachable; the jar reaches the high side only inside the signed image. Without the repository the build fails on an unresolvable version, which is the quickest proof the pin is real.");
+}
+
+{
+  const s = S();
+  addCodeSlide(s, "LIGHTWELL · JAVA LANE", "The pin in pom.xml", "XML", [
+    "<dependencyManagement>",
+    "  <dependencies>",
+    "    <!-- the remediated coordinate wins over the BOM for this artifact -->",
+    "    <dependency>",
+    "      <groupId>org.apache.commons</groupId>",
+    "      <artifactId>commons-lang3</artifactId>",
+    "      <version>3.14.0.rhlw-00001</version>",
+    "    </dependency>",
+    "    <!-- the existing Quarkus BOM import, unchanged -->",
+    "    <dependency>",
+    "      <groupId>${quarkus.platform.group-id}</groupId>",
+    "      <artifactId>${quarkus.platform.artifact-id}</artifactId>",
+    "      <version>${quarkus.platform.version}</version>",
+    "      <type>pom</type><scope>import</scope>",
+    "    </dependency>",
+    "  </dependencies>",
+    "</dependencyManagement>",
+  ], "Design shape, using the workshop's example coordinate. settings.xml adds the Remediated repository with ${env.*} credentials.", { fontSize: 12 });
+  addNotes(s, "Walk the two entries. The first is the remediated coordinate, the workshop's example, and it wins over the BOM for that one artifact. The second is the existing BOM import, unchanged, still setting every other version. The matching settings.xml has a server and a repository with the same id, lightwell-remediated, because that is how Maven pairs a credential with a URL; the username and password are environment references, not values. This is the design shape from the appendix, not output from a run.");
+}
+
+{
+  const s = S();
+  addDiagramSlide(s, "LIGHTWELL · PYTHON LANE", "Curate on the low side, cross the gate", "lightwell-python-pin",
+    "The remediated wheel is an ordinary input once locked; the high side never talks to Lightwell.");
+  addNotes(s, "The Python lane changes on the low side, where the network is. pyproject.toml pins the package to the Lightwell index, uv lock records the remediated file's hash, and the curation step downloads exactly the hashed files the lock names. The provenance check runs here, before the bundle is signed, so a wheel without valid provenance never reaches the gate. Then it is an ordinary input: bundled with checksums and a detached signature, checked at the transfer gate, served from the internal mirror, and installed with no index and required hashes. The high side never contacts Lightwell, and it never holds the credential.");
+}
+
+{
+  const s = S();
+  addCodeSlide(s, "LIGHTWELL · PYTHON LANE", "One package from one index", "TOML", [
+    "[project]",
+    "dependencies = [",
+    "    \"httpx==<remediated version from the index>\",",
+    "]",
+    "",
+    "[[tool.uv.index]]",
+    "name = \"lightwell-remediated\"",
+    "url = \"https://packages.redhat.com/lightwell/python/remediated/simple\"",
+    "explicit = true        # used only by packages that name it",
+    "",
+    "[tool.uv.sources]",
+    "httpx = { index = \"lightwell-remediated\" }",
+    "",
+    "# credentials: UV_INDEX_LIGHTWELL_REMEDIATED_USERNAME / _PASSWORD",
+    "# transitive packages: [tool.uv] override-dependencies (confirm with uv lock)",
+  ], "Design shape. No .netrc: uv reads the index credential from environment variables.", { fontSize: 13 });
+  addNotes(s, "uv can pin a single package to a named index while everything else resolves from the usual one. explicit true stops uv from using this index for any package that does not name it. The sources table points the one package at it. The credential comes from two environment variables derived from the index name, so nothing is written to disk. httpx is a direct dependency of the lane; for a transitive package such as starlette under FastAPI, the pin goes in override-dependencies, and you confirm with uv lock that the file resolves from the Lightwell index. CI runs uv lock --check so a refreshed lock cannot pull a same-named package from PyPI. The version is a placeholder: read the exact remediated version from the index listing.");
+}
+
+{
+  const s = S();
+  addDiagramSlide(s, "LIGHTWELL · PROVENANCE", "Hashes prove integrity; provenance proves origin", "lightwell-provenance",
+    "cosign checks the SLSA provenance against published Red Hat keys; the cosign step needs only the files and the key.");
+  addNotes(s, "A hash proves the file did not change after you locked it; it says nothing about who built it. Lightwell publishes SLSA provenance for both ecosystems. For a Java artifact, the jar sits next to a provenance.sigstore.json bundle, checked against the PNC Provenance Signing Key 1 public key with cosign verify-blob-attestation. For a Python wheel, the PEP 740 provenance comes from the Pulp Integrity API, is mapped to a DSSE envelope, and is checked against the Red Hat RELEASE3 key. The cosign step needs only the files and the public key; fetching the Python provenance needs the network and the credential, so that check runs on the low side. Be exact about what it proves: the provenance was signed by that key and its subject digest matches the artifact. Judging the builder and source it names takes a policy check. The keys are the trust root, so confirm their fingerprints from two Red Hat sources and keep them behind required review.");
+}
+
+{
+  const s = S();
+  addDiagramSlide(s, "LIGHTWELL · RETEST", "Same pipeline, one new branch", "lightwell-retest",
+    "If the scanner still keys the CVE on the upstream line, record a narrow exception with approver and expiry; the gate stays as strict.");
+  addNotes(s, "The pin change is a commit, so the lane pipeline runs unchanged: tests, build, SBOM, scan gate, then emit-image and Chains signing. The SBOM is where you confirm the suffixed version shipped. The open question is the gate. If Scanner V4 keys the finding on the upstream version, it can report the CVE against the remediated build and break the run on a fixed component; whether it does is unconfirmed, so check it on your own deployment. If it does, record an exception and keep the gate as strict as it is. RHACS vulnerability exception management records a deferral or false positive with a scope, an expiry and an approver. Scope it to one CVE on one component in one image, because a broad exception would hide a later real vulnerability, and cite the Lightwell advisory. Confirm that the build-stage gate honours an approved exception before relying on it.");
+}
+
+{
+  const s = S();
+  addDiagramSlide(s, "LIGHTWELL · REDEPLOY", "Delivery moves a digest", "lightwell-redeploy",
+    "Admission, Argo CD, Rollouts and the re-scan do not know the fix came from Lightwell.");
+  addNotes(s, "Delivery moves image digests and never looks at dependency versions, so nothing here changes. The signed digest goes into a pull request against clavis-gitops, admission checks the trusted signer, Argo CD syncs, and Argo Rollouts runs the canary. A failed analysis aborts and leaves the old digest serving. After promotion, RHACS re-scans the running digest, and the loop closes for this CVE when the finding is gone, with the SBOM, scan result, signature and commit as evidence. The delivery modules in the tutorial are still being written; this follows the same design.");
+}
+
+{
+  const s = S();
+  addDiagramSlide(s, "LIGHTWELL · MAINTENANCE", "Keeping the pin current", "lightwell-renovate",
+    "Follow newer fixes on the same line; leave the suffix only in a reviewed change.");
+  addNotes(s, "A remediated pin is maintained like any other version, with two rules. First, Lightwell publishes newer fixes on the same line, rhlw-00002 after rhlw-00001, and Renovate can detect them and open a pull request that runs the same pipeline; the Lightwell documentation covers that configuration. Second, when an upstream release you can take ships the fix, move to it in a reviewed change, and stop automation from replacing the suffixed build with an upstream version on the same line that lacks the fix. Neither rule exists in the clavis Renovate configuration yet, so review those pull requests by hand, and give Renovate the registry credential only through a low-side hostRules entry.");
+}
+
+{
+  const s = S();
+  addDiagramSlide(s, "LIGHTWELL · TRUST MODELS", "Keyless in the workshop, key-based in clavis", "signing-trust-roots",
+    "Lightwell's provenance signature covers the dependency; the Chains signature covers the image built from it.");
+  addNotes(s, "The Lightwell workshop signs keyless by default: a service account identity gets a short-lived Fulcio certificate, the signature is logged in Rekor, and Conforma checks policy. Nothing long-lived to guard, but the verifier needs the trust root and the log. clavis signs with a key held in a Secret the pipeline cannot read, with the transparency log off, and RHACS checks the signer at admission; that works across an air gap at the cost of key custody. The two signatures are independent: Lightwell's provenance covers the dependency Red Hat built, and Chains covers the image the lane built from it.");
+}
+
+{
+  const s = S();
+  addContentTitle(s, "LIGHTWELL · IMPLEMENTATION", "What the deployment needs first");
+  addTwoColBullets(s, [
+    "Membership covering Remediated for Maven and Python",
+    "Registry service account for builds; API account optional",
+    "Secrets created from the operator's shell, low side only",
+    "Low-side egress to packages.redhat.com; high side unchanged",
+  ], [
+    "Java build strategy mounts the Secret as a build secret",
+    "Python curation sets the uv index variables",
+    "PNC and RELEASE3 public keys pinned for provenance checks",
+    "RHACS exception path and Renovate rules documented",
+  ], { fontSize: 16 });
+  addNotes(s, "This is the checklist from the appendix. Membership that covers the Remediated tier for both ecosystems. A registry service account for the builds, and optionally the console account for the API. Secrets created by an operator from their own shell, in the low-side build namespace only, never in the GitOps repository and never on the high side. Egress from low-side build pods to packages.redhat.com, with the high side unchanged. On the build side, the Java strategy mounts the Secret as a build secret and the Python curation sets the uv index variables. The two provenance public keys pinned where the checks run. And two policies written down before the first pin: the RHACS exception path and the Renovate rules.");
+}
+
+{
+  const s = S();
+  addContentTitle(s, "LIGHTWELL · WHEN TO USE WHICH", "Lightwell decides the input; clavis decides what runs");
+  addBullets(s, [
+    "Upstream fix on a line you can take: Renovate and the plain clavis loop.",
+    "Fix only on a line you cannot take: pin the Lightwell remediated build, same gates.",
+    "Connected target, no long-lived keys wanted: keyless with Trusted Artifact Signer and Conforma.",
+    "Air-gapped target: key-based signing with the log off, public key carried to the high side.",
+    "No Nexus or Artifactory required: Maven reads several repositories; Python uses the curated mirror.",
+  ], { fontSize: 16 });
+  addNotes(s, "Close the section on the decision rules. If upstream has a fix you can take, you do not need Lightwell. If the fix exists only on a line you cannot move to, the remediated build is the fix, and it goes through the same gates. Keyless signing suits a connected target; key-based suits an air gap. And a repository manager is optional: the workshop uses Nexus, and it helps in production for one credential, caching and one endpoint, but Maven can read several repositories directly and the Python lane already has its curated mirror. The two compose: Lightwell decides what goes into the build, clavis decides whether the result is allowed to run.");
 }
 
 {
