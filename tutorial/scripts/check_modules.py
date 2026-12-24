@@ -7,6 +7,8 @@ Checkpoint, no more than two tables, and no "Verification status" section.
 Every page, and the other rendered Markdown (_demos, _example_pages, _parts,
 root *.md): no {{ or {% in fenced or inline code outside {% raw %}.
 Concept chapters (`kind: concept`) need Why this matters and a diagram.
+Every page: a figure caption "Figure N.x" uses the page's own number (front
+matter `number`, else `order`), so the Diagrams gallery never shows stale ones.
 `status: in-progress` pages are skipped; they must not be linked as finished.
 
 Usage: scripts/check_modules.py [docs_dir]   (default: _docs)
@@ -44,6 +46,24 @@ def strip_code(body: str) -> str:
 FENCE = re.compile(r"^\s*(`{3,}|~{3,})")
 LIQUID = re.compile(r"\{\{|\{%")
 INLINE_CODE = re.compile(r"(`+)(.+?)\1")
+CAPTION_NUM = re.compile(r'caption="Figure ([0-9A-Z]+)\.\d+')
+
+
+CAPTION_ANY = re.compile(r'caption="([^"]*)"')
+
+
+def stale_captions(meta: dict, body: str) -> list[str]:
+    """Figure captions that do not start "Figure N.x" with the page's own
+    `number` (else `order`)."""
+    want = meta.get("number") or meta.get("order")
+    problems = []
+    for caption in CAPTION_ANY.findall(body):
+        m = CAPTION_NUM.match('caption="' + caption)
+        if not m:
+            problems.append(f"caption does not start 'Figure N.x': {caption[:40]}")
+        elif want and m.group(1) != want:
+            problems.append(f"caption 'Figure {m.group(1)}.x' on a page numbered {want}")
+    return problems
 
 
 def unescaped_liquid_in_code(body: str) -> list[str]:
@@ -95,6 +115,7 @@ def check(path: pathlib.Path) -> list[str]:
     for key in ("title", "order", "part", "description", "permalink", "kind"):
         if key not in meta:
             problems.append(f"front matter has no '{key}'")
+    problems += stale_captions(meta, body)
     if meta.get("status") == "in-progress":
         return problems
     prose = strip_code(body)

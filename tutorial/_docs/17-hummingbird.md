@@ -21,7 +21,7 @@ By the end of this chapter you can:
 
 ## Diagram
 
-{% include excalidraw.html file="multistage-build" alt="Multi-stage container build: a build stage on a full UBI image compiles dependencies, then only the resulting files are copied into a minimal runtime stage, which has a smaller attack surface" caption="Figure 19.1: The multi-stage split, with a full build stage and a minimal runtime stage" %}
+{% include excalidraw.html file="multistage-build" alt="Multi-stage container build: a build stage on a full UBI image compiles dependencies, then only the resulting files are copied into a minimal runtime stage, which has a smaller attack surface" caption="Figure 17.1: The multi-stage split, with a full build stage and a minimal runtime stage" %}
 
 ## Why this matters
 

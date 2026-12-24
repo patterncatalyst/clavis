@@ -20,7 +20,7 @@ By the end of this chapter you can:
 
 ## Diagram
 
-{% include excalidraw.html file="crc-vs-fips-split" alt="Two columns. Left: provable on OpenShift Local, covering build, sign, scan, deliver and observe. Right: needs a FIPS-enabled cluster, covering the active FIPS module, the Java TLS handshake, and the no-bundled-crypto claim" caption="Figure 11.1: What a local cluster can show and what it cannot." %}
+{% include excalidraw.html file="crc-vs-fips-split" alt="Two columns. Left: provable on OpenShift Local, covering build, sign, scan, deliver and observe. Right: needs a FIPS-enabled cluster, covering the active FIPS module, the Java TLS handshake, and the no-bundled-crypto claim" caption="Figure 15.1: What a local cluster can show and what it cannot." %}
 
 ## Why this matters
 

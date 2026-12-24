@@ -20,7 +20,7 @@ By the end of this chapter you can:
 
 ## Diagram
 
-{% include excalidraw.html file="remediation-loop" alt="The remediation loop: a CVE is found in a running image, remediated in the connected Java lane, carried across the air gap, rebuilt in the Python lane, signed, scan-gated, delivered by Argo CD, observed, and the loop closes when the re-scan is clean" caption="Figure 18.1: The remediation loop applied to a field program" %}
+{% include excalidraw.html file="remediation-loop" alt="The remediation loop: a CVE is found in a running image, remediated in the connected Java lane, carried across the air gap, rebuilt in the Python lane, signed, scan-gated, delivered by Argo CD, observed, and the loop closes when the re-scan is clean" caption="Figure 16.1: The remediation loop applied to a field program" %}
 
 ## Why this matters
 
