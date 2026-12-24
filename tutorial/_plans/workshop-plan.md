@@ -102,7 +102,9 @@ E. Concept trims 15-19, Demos fold-in, then the deck.
 | Slice | State |
 |---|---|
 | A | done, merged |
-| B | modules 3, 6-10 written from live runs on CRC 4.22.14 (2026-12-23, captures 00-43); new diagrams platform-bootstrap-order, sbom-tag-by-digest, scan-gate-decision, chains-sign-verify, admission-paths; modules 6 and 9 retitled (Run the Java pipeline, Sign with Tekton Chains) |
+| B | done, merged: modules 3, 6-10 written from live runs on CRC 4.22.14 (2026-12-23, captures 00-43); new diagrams platform-bootstrap-order, sbom-tag-by-digest, scan-gate-decision, chains-sign-verify, admission-paths; modules 6 and 9 retitled (Run the Java pipeline, Sign with Tekton Chains) |
+| Appendix A | Lightwell and clavis (concept): workshop track mapping, trust models, where it fits; diagrams lightwell-fit, signing-trust-roots; new Appendices part, `number` front matter overrides the displayed order |
+| Appendix B | not started: hands-on Lightwell Network API with an owner-issued service-account token (never in chat or commits); needs the API access guide content (docs page returns 403 to automated fetch); first live question is whether Scanner V4 flags an `.rhlw` coordinate |
 | C | not started |
 | D | not started |
 | E | not started |

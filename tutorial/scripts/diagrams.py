@@ -236,6 +236,57 @@ def admission_paths():
     g.emit("admission-paths", 1200, 440, bands=bands, nodes=nodes, edges=edges)
 
 
+def lightwell_fit():
+    bands = [
+        {"x": 20, "y": 40, "w": 470, "h": 380, "label": "Lightwell supplies the fixed input", "fill": "#fafafa"},
+        {"x": 530, "y": 40, "w": 650, "h": 380, "label": "clavis builds, gates, signs, admits", "fill": "#fafafa"},
+    ]
+    nodes = [
+        {"x": 40, "y": 80, "w": 430, "h": 70, "style": "box", "lines": ["Upstream release line you run", "CVE, no fix on that line"]},
+        {"x": 40, "y": 200, "w": 430, "h": 70, "style": "accent", "lines": ["Remediated build, same line", "version suffix .rhlw-NNNNN"]},
+        {"x": 40, "y": 320, "w": 430, "h": 70, "style": "ink", "lines": ["Advisory for that coordinate", "OSV record and OpenVEX"]},
+        {"x": 560, "y": 80, "w": 280, "h": 70, "style": "box", "lines": ["Internal repository", "proxy (Java) or mirror (Python)"]},
+        {"x": 880, "y": 80, "w": 280, "h": 70, "style": "box", "lines": ["Lane build", "pinned version, SBOM"]},
+        {"x": 880, "y": 200, "w": 280, "h": 70, "style": "ink", "lines": ["RHACS scan gate", "roxctl image check"]},
+        {"x": 880, "y": 320, "w": 280, "h": 70, "style": "muted", "lines": ["Chains signs, admission", "admits by digest"]},
+    ]
+    edges = [
+        {"x1": 255, "y1": 150, "x2": 255, "y2": 200, "label": "backport"},
+        {"x1": 470, "y1": 235, "x2": 560, "y2": 115},
+        {"x1": 840, "y1": 115, "x2": 880, "y2": 115},
+        {"x1": 1020, "y1": 150, "x2": 1020, "y2": 200},
+        {"x1": 1020, "y1": 270, "x2": 1020, "y2": 320},
+        {"x1": 470, "y1": 355, "x2": 880, "y2": 255, "label": "read by the scanner?", "amber": True},
+    ]
+    g.emit("lightwell-fit", 1200, 440, bands=bands, nodes=nodes, edges=edges)
+
+
+def signing_trust_roots():
+    bands = [
+        {"x": 20, "y": 40, "w": 1160, "h": 160, "label": "Keyless (the Lightwell workshop default)", "fill": "#fafafa"},
+        {"x": 20, "y": 230, "w": 1160, "h": 160, "label": "Key-based (clavis)", "fill": "#fafafa"},
+    ]
+    nodes = [
+        {"x": 40, "y": 90, "w": 250, "h": 80, "style": "box", "lines": ["Build identity", "Kubernetes service account"]},
+        {"x": 340, "y": 90, "w": 250, "h": 80, "style": "ink", "lines": ["Fulcio short-lived cert", "Rekor transparency log"]},
+        {"x": 640, "y": 90, "w": 250, "h": 80, "style": "box", "lines": ["Signature and", "attestation in registry"]},
+        {"x": 940, "y": 90, "w": 220, "h": 80, "style": "muted", "lines": ["Conforma (ec)", "policy check"]},
+        {"x": 40, "y": 280, "w": 250, "h": 80, "style": "box", "lines": ["Long-lived x509 key", "Secret in openshift-pipelines"]},
+        {"x": 340, "y": 280, "w": 250, "h": 80, "style": "ink", "lines": ["Tekton Chains signs", "transparency log off"]},
+        {"x": 640, "y": 280, "w": 250, "h": 80, "style": "box", "lines": ["Signature and", "attestation in registry"]},
+        {"x": 940, "y": 280, "w": 220, "h": 80, "style": "muted", "lines": ["RHACS trusted", "signer at admission"]},
+    ]
+    edges = [
+        {"x1": 290, "y1": 130, "x2": 340, "y2": 130},
+        {"x1": 590, "y1": 130, "x2": 640, "y2": 130},
+        {"x1": 890, "y1": 130, "x2": 940, "y2": 130},
+        {"x1": 290, "y1": 320, "x2": 340, "y2": 320},
+        {"x1": 590, "y1": 320, "x2": 640, "y2": 320},
+        {"x1": 890, "y1": 320, "x2": 940, "y2": 320},
+    ]
+    g.emit("signing-trust-roots", 1200, 410, bands=bands, nodes=nodes, edges=edges)
+
+
 SPECS = {
     "lane-inputs": lane_inputs,
     "workstation-and-cluster": workstation_and_cluster,
@@ -246,6 +297,8 @@ SPECS = {
     "scan-gate-decision": scan_gate_decision,
     "chains-sign-verify": chains_sign_verify,
     "admission-paths": admission_paths,
+    "lightwell-fit": lightwell_fit,
+    "signing-trust-roots": signing_trust_roots,
 }
 
 if __name__ == "__main__":

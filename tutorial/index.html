@@ -57,7 +57,7 @@ title: Home
       {% for part in parts_sorted %}
       {% assign part_docs = site.docs | where: "part", part.part_name %}
       <a class="card" href="{{ part.url | relative_url }}">
-        <div class="card__eyebrow">Part {{ part.order }}</div>
+        <div class="card__eyebrow">{{ part.label | default: 'Part' }}{% unless part.label %} {{ part.order }}{% endunless %}</div>
         <h3 class="card__title">{{ part.title }}</h3>
         {% if part.blurb %}
         <p class="card__desc">{{ part.blurb }}</p>
