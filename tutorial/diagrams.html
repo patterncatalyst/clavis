@@ -23,7 +23,7 @@ permalink: /diagrams/
     <span class="hero__eyebrow">Diagrams</span>
     <h1>Every figure, on one page.</h1>
     <p class="hero__lead">
-      The 30 diagrams from clavis, in reading order. Each one renders
+      The 31 diagrams from clavis, in reading order. Each one renders
       inline here and ships a paired <code>.excalidraw</code> source you can
       open on excalidraw.com and edit.
     </p>
@@ -63,6 +63,7 @@ permalink: /diagrams/
       {%- include excalidraw.html file="lightwell-redeploy" alt="The signed digest from the lane run goes into a pull request to clavis-gitops with the new digest, passes admission against the trusted signer, and Argo CD syncs it with a Rollouts canary. On promote, the running digest is re-scanned and the finding is gone, which closes the loop for this CVE with the SBOM, scan, signature and commit as evidence. If the canary fails analysis, drawn in amber, Rollouts aborts and the old digest stays." caption="Figure A.10: Delivery does not know the fix came from Lightwell; it moves a digest" -%}
       {%- include excalidraw.html file="lightwell-renovate" alt="A pin at 5.3.39.rhlw-00001. Renovate sees 5.3.39.rhlw-00002 and opens a pull request that runs the same lane pipeline, gate and delivery. When an upstream line you can now take ships the fix, the pin moves off the suffix in a reviewed change, never to a lower upstream version." caption="Figure A.11: A remediated pin is a version like any other, with two rules" -%}
       {%- include excalidraw.html file="signing-trust-roots" alt="Two rows. Keyless: a Kubernetes service account identity gets a short-lived Fulcio certificate logged in Rekor, the signature and attestation go to the registry, and Conforma checks policy. Key-based: a long-lived x509 key in a Secret in openshift-pipelines, Tekton Chains signs with the transparency log off, the signature and attestation go to the registry, and RHACS checks the trusted signer at admission." caption="Figure A.12: Keyless signing for a connected target and key-based signing in clavis" -%}
+      {%- include excalidraw.html file="lightwell-beyond-workshop" alt="Three columns. Workshop only: keyless signing with Trusted Artifact Signer and Rekor, a Conforma policy check, Trusted Profile Analyzer evidence, a verified base-image mirror, and a hermetic Java build. Both: pinned dependencies, an SBOM per image, a signed image by digest, Renovate configuration, and Argo CD by digest. clavis adds: an air-gapped Python lane with a stub transfer gate, FIPS constraints, a scan gate that fails the build, RHACS at admission with a guarded break-glass, offline vulnerability data, and a loop designed to close on the running digest." caption="Figure A.13: What the workshop covers, what both cover, and what clavis adds" -%}
     </div>
   </div>
 </section>

@@ -499,6 +499,42 @@ def lightwell_renovate():
     g.emit("lightwell-renovate", 1200, 360, bands=bands, nodes=nodes, edges=edges)
 
 
+def lightwell_beyond_workshop():
+    bands = [
+        {"x": 20, "y": 40, "w": 360, "h": 470, "label": "Workshop only", "fill": "#fafafa"},
+        {"x": 400, "y": 40, "w": 360, "h": 470, "label": "Both", "fill": "#fafafa"},
+        {"x": 780, "y": 40, "w": 400, "h": 470, "label": "clavis adds", "fill": "#fff7ed"},
+    ]
+    col = lambda x, w, items, style: [
+        {"x": x, "y": 80 + i * 70, "w": w, "h": 56, "style": style, "lines": ln} for i, ln in enumerate(items)
+    ]
+    nodes = (
+        col(40, 320, [
+            ["Keyless signing", "Trusted Artifact Signer, Rekor"],
+            ["Conforma policy check", "in the pipeline"],
+            ["Trusted Profile Analyzer", "SBOM, OSV and OpenVEX evidence"],
+            ["Verified base-image mirror", "oc-mirror, re-verified digest"],
+            ["Hermetic Java build", "prefetch, egress NetworkPolicy"],
+        ], "muted")
+        + col(420, 320, [
+            ["Pinned dependencies", "base-image pins checked in CI"],
+            ["SBOM per image", "CycloneDX or SPDX"],
+            ["Signed image by digest", "provenance attestation"],
+            ["Renovate configuration", "clavis: configured, not running"],
+            ["Argo CD by digest", "same digest promoted"],
+        ], "box")
+        + col(800, 360, [
+            ["Air-gapped Python lane", "curate low, gate (stub), build high"],
+            ["FIPS constraints", "system OpenSSL, FIPS-clean code, TLS groups"],
+            ["Scan gate fails the build", "roxctl image check before signing"],
+            ["RHACS at admission", "key-based signer, guarded break-glass"],
+            ["Offline vulnerability data", "scanner DB carried to the high side"],
+            ["Loop closes on the running digest", "post-delivery re-scan (designed)"],
+        ], "accent")
+    )
+    g.emit("lightwell-beyond-workshop", 1200, 530, bands=bands, nodes=nodes, edges=[])
+
+
 SPECS = {
     "lane-inputs": lane_inputs,
     "workstation-and-cluster": workstation_and_cluster,
@@ -521,6 +557,7 @@ SPECS = {
     "lightwell-retest": lightwell_retest,
     "lightwell-redeploy": lightwell_redeploy,
     "lightwell-renovate": lightwell_renovate,
+    "lightwell-beyond-workshop": lightwell_beyond_workshop,
 }
 
 if __name__ == "__main__":
