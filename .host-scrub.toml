@@ -1,0 +1,5 @@
+# Per-repo leak-gate config (lgtm-host-scrub). Holds no identifiers.
+[allow_match]
+# The product name is public and may appear. The regex admits only the
+# bare word; other private names stay blocked.
+extra = ['(?i)^lightwell$']

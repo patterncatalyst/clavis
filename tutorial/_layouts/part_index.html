@@ -22,7 +22,7 @@ layout: default
     <header class="tutorial__header" style="grid-template-columns: 1fr;">
       <div class="tutorial__title-group">
         <div class="tutorial__chips" style="margin-bottom:var(--space-3);">
-          <span class="chip chip--accent">Part {{ page.order }}</span>
+          <span class="chip chip--accent">{{ page.label | default: 'Part' }}{% unless page.label %} {{ page.order }}{% endunless %}</span>
           <span class="chip">{{ part_docs.size }} page{% if part_docs.size != 1 %}s{% endif %}</span>
         </div>
         <h1>{{ page.title }}</h1>
@@ -41,7 +41,7 @@ layout: default
           {%- assign in_progress = false -%}
           {%- if doc.status == "in-progress" -%}{%- assign in_progress = true -%}{%- endif -%}
           {%- if in_progress -%}<div class="card card--pending">{%- else -%}<a class="card" href="{{ doc.url | relative_url }}">{%- endif -%}
-            <div class="card__eyebrow">{{ doc.label | default: "Chapter" }} {{ doc.order }}</div>
+            <div class="card__eyebrow">{{ doc.label | default: "Chapter" }} {{ doc.number | default: doc.order }}</div>
             <h3 class="card__title">{{ doc.title }}</h3>
             {%- if doc.description -%}
               <p class="card__desc">{{ doc.description }}</p>

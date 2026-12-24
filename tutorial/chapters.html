@@ -30,7 +30,7 @@ permalink: /docs/00-index/
       {%- assign part_chapters = part_docs -%}
       {%- if part_chapters.size > 0 -%}
       <h2 class="section-heading">
-        <span class="chip chip--accent">Part {{ part.order }}</span>
+        <span class="chip chip--accent">{{ part.label | default: 'Part' }}{% unless part.label %} {{ part.order }}{% endunless %}</span>
         {{ part.title }}
       </h2>
       {%- if part.blurb -%}<p class="section-sub">{{ part.blurb }}</p>{%- endif -%}
@@ -39,13 +39,13 @@ permalink: /docs/00-index/
         <li>
           {%- if doc.status == "in-progress" -%}
           <span class="toc-list__pending">
-            <span class="toc-list__num">{{ doc.order }}</span>
+            <span class="toc-list__num">{{ doc.number | default: doc.order }}</span>
             <span>{{ doc.title }}</span>
             <span class="toc-list__meta">in progress</span>
           </span>
           {%- else -%}
           <a href="{{ doc.url | relative_url }}">
-            <span class="toc-list__num">{{ doc.order }}</span>
+            <span class="toc-list__num">{{ doc.number | default: doc.order }}</span>
             <span>{{ doc.title }}</span>
             <span class="toc-list__meta">{{ doc.label | default: "Chapter" }}{% if doc.duration %} · {{ doc.duration }}{% endif %}</span>
           </a>
