@@ -20,7 +20,7 @@ By the end of this appendix you can:
 - Walk a remediated dependency through both lanes: find it, move the pin, check provenance, retest, redeploy
 - Map the Lightwell supply-chain workshop onto the clavis modules, and compare keyless and key-based signing
 
-## Diagram
+## The Lightwell process at a glance
 
 {% include excalidraw.html file="lightwell-fit" alt="Lightwell backports a fix onto the release line you run and publishes a remediated build with an .rhlw suffix plus an OSV and OpenVEX advisory. clavis pulls the build through an internal repository into the lane build, then the RHACS scan gate, Chains signing and admission. An amber arrow from the advisory to the scan gate asks whether the scanner reads it." caption="Figure A.1: Lightwell supplies the fixed input; clavis builds, gates, signs and admits it" %}
 
@@ -138,7 +138,10 @@ oc create secret generic lightwell-registry -n clavis \
 ```
 
 `secret-store-get` stands for your secret store's CLI; the `<( )` process
-substitution hands `oc` a pipe, so the value never touches disk.
+substitution hands `oc` a pipe, so the value never touches disk. `--from-file`
+stores the bytes exactly as read, so the CLI must print the value without a
+trailing newline: a stray newline in the username or token breaks basic auth
+on every request.
 
 ## Finding the candidate
 
@@ -263,7 +266,9 @@ RUN --mount=type=secret,id=lightwell_username,uid=185 \
   and never run this step with `mvn -X` or `set -x`, which print the
   environment into the build log.
 - `-DskipTests` keeps test code out of the step that holds the credential; the
-  tests run in their own pipeline step.
+  tests move to their own pipeline step. This is a change to the build stage in
+  the Quarkus image module, which runs plain `mvn -B -ntp package` today, so
+  add the test step in the same change.
 
 Without the repository the build fails on an unresolvable version. That failure
 is the quickest proof that the pin is real and the credential is the only way
@@ -318,9 +323,14 @@ holds the credential.
 
 The lock is the control. `uv.lock` records the index URL and hash of every
 file, and CI should run `uv lock --check` so a refreshed lock cannot quietly
-resolve a same-named package from PyPI. On the Maven side the control is the
-exact `.rhlw` version: with an exact pin, the extra repository cannot substitute
-a different artifact.
+resolve a same-named package from PyPI. That check resolves against the
+Lightwell index, so it runs on the low side with the `UV_INDEX_*` credentials,
+in the same place the lock was made. On the Maven side the control is the
+exact `.rhlw` version, and it covers only that coordinate. Maven consults every
+declared repository for every artifact, so any other dependency whose exact
+version exists in both repositories can resolve from either. Maven's remote
+repository filtering (the resolver's groupId and prefix filters, available
+since Maven 3.9) can restrict which artifacts that repository may supply.
 
 ## Checking provenance
 

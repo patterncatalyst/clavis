@@ -309,14 +309,14 @@ def lightwell_loop_branch():
 def lightwell_repo_tiers():
     bands = [{"x": 20, "y": 40, "w": 1160, "h": 330, "label": "Three repositories per ecosystem", "fill": "#fafafa"}]
     nodes = [
-        {"x": 40, "y": 90, "w": 340, "h": 110, "style": "box", "lines": ["Validated", "upstream versions, rebuilt", "5.3.17"]},
-        {"x": 430, "y": 90, "w": 340, "h": 110, "style": "accent", "lines": ["Remediated", "backported fixes, same line", "5.3.17.rhlw-00001"]},
-        {"x": 820, "y": 90, "w": 340, "h": 110, "style": "ink", "lines": ["Predisclosure", "fixes not yet public", "5.3.17.rhlw-00001-n0001"]},
-        {"x": 430, "y": 260, "w": 340, "h": 70, "style": "muted", "lines": ["Next fix on the same line", "5.3.17.rhlw-00002"]},
+        {"x": 40, "y": 90, "w": 320, "h": 110, "style": "box", "lines": ["Validated", "upstream versions, rebuilt", "5.3.17"]},
+        {"x": 410, "y": 90, "w": 320, "h": 110, "style": "accent", "lines": ["Remediated", "backported fixes, same line", "5.3.17.rhlw-00001"]},
+        {"x": 840, "y": 90, "w": 320, "h": 110, "style": "ink", "lines": ["Predisclosure", "fixes not yet public", "5.3.17.rhlw-00001-n0001"]},
+        {"x": 410, "y": 260, "w": 320, "h": 70, "style": "muted", "lines": ["Next fix on the same line", "5.3.17.rhlw-00002"]},
     ]
     edges = [
-        {"x1": 820, "y1": 170, "x2": 770, "y2": 170, "label": "promoted", "amber": True},
-        {"x1": 600, "y1": 200, "x2": 600, "y2": 260},
+        {"x1": 840, "y1": 160, "x2": 730, "y2": 160, "label": "promoted", "amber": True},
+        {"x1": 570, "y1": 200, "x2": 570, "y2": 260},
     ]
     g.emit("lightwell-repo-tiers", 1200, 390, bands=bands, nodes=nodes, edges=edges)
 
