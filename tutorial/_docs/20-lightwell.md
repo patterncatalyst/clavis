@@ -18,7 +18,7 @@ By the end of this appendix you can:
 - Choose between the Validated, Remediated and Predisclosure repositories, and read a `.rhlw` version suffix
 - Describe the two Lightwell credentials, what each one reaches, and where each one lives in a clavis deployment
 - Walk a remediated dependency through both lanes: find it, move the pin, check provenance, retest, redeploy
-- Map the Lightwell supply-chain workshop onto the clavis modules, and compare keyless and key-based signing
+- Explain why clavis checks two independent signatures, one on the dependency and one on the image
 
 ## The Lightwell process at a glance
 
@@ -39,14 +39,13 @@ sign, admit, deliver) runs unchanged on a coordinate that previously had no fix.
 
 This appendix is the integration design. The clavis steps it names are the
 ones the earlier modules run on the cluster. The Lightwell steps follow the
-Red Hat Lightwell Network documentation and the public Lightwell workshop,
-and the configuration shown here has not been run against the Lightwell
+Red Hat Lightwell Network documentation, and the configuration shown here has not been run against the Lightwell
 repositories in this tutorial. Treat every snippet as the shape of the change,
 and confirm each one in your own environment before relying on it.
 
 ## What Lightwell is
 
-The Lightwell workshop describes Lightwell as the Red Hat and IBM initiative
+Lightwell is the Red Hat and IBM initiative
 that maintains third-party application dependencies: libraries, frameworks,
 build tools, and the transitive dependencies those pull in. Its output is
 security-only fixes on the release lines teams already run, published as
@@ -96,7 +95,7 @@ A remediated version keeps the upstream version and appends a counter:
 `5.3.17.rhlw-00001` is the first Lightwell build with security patches on
 `5.3.17`, and the next fix on that version is `5.3.17.rhlw-00002`. A
 Predisclosure build extends the Remediated version again, as in
-`5.3.17.rhlw-00001-n0001`. The workshop's own example is
+`5.3.17.rhlw-00001-n0001`. The example used through this appendix is
 `org.apache.commons:commons-lang3:3.14.0.rhlw-00001`. Python packages follow
 Python's version rules, so read the exact remediated version from the index
 listing before you pin it.
@@ -198,7 +197,7 @@ sets, so the pin moves one library and leaves the rest of the BOM alone:
 </dependencyManagement>
 ```
 
-- **#A** The remediated coordinate, using the workshop's example. It wins over
+- **#A** The remediated coordinate, the example used through this appendix. It wins over
   the BOM for this one artifact.
 - **#B** The existing BOM import, unchanged.
 
@@ -393,8 +392,8 @@ unchanged:
 4. **Sign.** Only a run that reaches emit-image is signed by Chains.
 
 The open question is the scan gate. RHACS matches components against its own
-vulnerability data. The workshop states that ACS policy evaluation is separate
-from the advisory, and that loading an advisory into Trusted Profile Analyzer
+vulnerability data. Red Hat's Lightwell workshop states that ACS policy
+evaluation is separate from the advisory, and that loading an advisory into Trusted Profile Analyzer
 does not guarantee ACS recognizes it. If Scanner V4 keys the finding on the
 upstream `3.14.0` line, it can still report the CVE against `3.14.0.rhlw-00001`,
 and the clavis gate breaks the build on a fixed component. Whether Scanner V4
@@ -451,9 +450,8 @@ entry on a low-side Renovate run only, never in the repository's
 
 ## Do you need Nexus or Artifactory?
 
-No. The Lightwell workshop puts an in-cluster Nexus in front of the
-repositories, and the documentation covers both Nexus and Artifactory, but the
-build tools also talk to the repositories directly. Maven reads from more than
+No. The Lightwell documentation covers putting Nexus or Artifactory in front
+of the repositories, but the build tools also talk to the repositories directly. Maven reads from more than
 one repository natively, and the Python lane already has its own repository:
 the curated mirror on the high side. A repository manager helps in
 production, where it holds the credential in one place, caches artifacts and
@@ -461,52 +459,28 @@ gives every build one endpoint. The documentation recommends one for
 JavaScript applications that mix Lightwell and npm packages, to merge their
 metadata; clavis has no JavaScript lane.
 
-## The workshop, track by track
+## Two signatures, two trust models
 
-The Lightwell supply-chain workshop walks one Java application through seven
-tracks on OpenShift. Most tracks have a clavis counterpart. The table maps each
-one to the module that covers the same ground, and names what differs.
+{% include excalidraw.html file="signing-trust-roots" alt="Two rows. Keyless: a Kubernetes service account identity gets a short-lived Fulcio certificate logged in Rekor, the signature and attestation go to the registry, and Conforma checks policy. Key-based: a long-lived x509 key in a Secret in openshift-pipelines, Tekton Chains signs with the transparency log off, the signature and attestation go to the registry, and RHACS checks the trusted signer at admission." caption="Figure A.12: Keyless signing for a connected target and key-based signing in clavis" %}
 
-| Workshop track | What it does | clavis counterpart | What differs |
-|---|---|---|---|
-| 1. Verified base-image mirror | Verifies the published Hummingbird index, mirrors it with `oc-mirror`, re-verifies the internal digest | [Project Hummingbird: a smaller runtime base]({{ '/docs/hummingbird/' | relative_url }}) | clavis builds on UBI 10 and treats Hummingbird as a FIPS-conditional option |
-| 2. Dependency selection | Points Maven at an in-cluster Nexus proxy and pins the `.rhlw` coordinate from the OSV record | [Check the pins]({{ '/docs/check-the-pins/' | relative_url }}) | The clavis Java lane resolves from public Maven repositories; there is no proxy |
-| 3. Golden-path source | Records the base digest and library versions in a Gitea repository; merges a Renovate pull request | [Build the Quarkus image]({{ '/docs/build-the-quarkus-image/' | relative_url }}) | Both use Renovate; the workshop runs it live, clavis ships the configuration |
-| 4. Hermetic build | Forbid-list for public fetches, prefetched dependencies, an egress NetworkPolicy on the build pod, a CycloneDX SBOM | [Building with no network]({{ '/docs/transfer-gate-and-offline-build/' | relative_url }}), [SBOM with Syft]({{ '/docs/generate-the-sbom/' | relative_url }}) | clavis makes only the Python lane hermetic (`--no-index --require-hashes`); its SBOMs are SPDX |
-| 5. Signing and policy | Keyless signing with Trusted Artifact Signer, a Conforma policy check, then a key-based variant for disconnected verification | [Sign with Tekton Chains]({{ '/docs/sign-with-chains/' | relative_url }}), [Enforce signed-only admission]({{ '/docs/signed-only-admission/' | relative_url }}) | clavis signs with a key only, and RHACS enforces the signer at admission |
-| 6. GitOps promotion | Argo CD deploys the signed digest to stage, then promotes the same digest to production | Argo CD delivery by digest | Same pattern; clavis adds Argo Rollouts |
-| 7. Compliance evidence | Stores SBOMs and the OSV advisory in Trusted Profile Analyzer; reads the OpenVEX statement and ACS results | [The scan gate]({{ '/docs/scan-gate/' | relative_url }}), [The productized path: RHTAP and Konflux]({{ '/docs/productized-path/' | relative_url }}) | clavis keeps evidence as referrer tags in the registry and has no VEX step |
-
-Two pieces inside those tracks have no clavis equivalent: choosing the
-remediated coordinate from the OSV record in track 2, and reading the OpenVEX
-statement in track 7. Those two are where Lightwell adds something clavis
-lacks, and they are the steps this appendix designs.
-
-## Two trust models
-
-{% include excalidraw.html file="signing-trust-roots" alt="Two rows. Keyless: a Kubernetes service account identity gets a short-lived Fulcio certificate logged in Rekor, the signature and attestation go to the registry, and Conforma checks policy. Key-based: a long-lived x509 key in a Secret in openshift-pipelines, Tekton Chains signs with the transparency log off, the signature and attestation go to the registry, and RHACS checks the trusted signer at admission." caption="Figure A.12: Keyless signing in the workshop and key-based signing in clavis" %}
-
-The workshop signs keyless by default. The build's service account identity
-earns a short-lived certificate from Fulcio, the signature is recorded in the
-Rekor transparency log, and Conforma (the `ec` CLI) checks the policy. Nothing
-long-lived needs guarding, but the verifier must reach the certificate
-authority's trust root and the log.
+A remediated build arrives with Red Hat's signature on its provenance, and the
+image clavis builds from it carries the clavis Chains signature. The two are
+independent. Lightwell's provenance signature covers the dependency Red Hat
+built; the Chains signature covers the image the lane built from it. A
+remediated dependency is checked against the first, and the image that carries
+it is admitted on the second.
 
 clavis signs with a key. The x509 key lives in a Secret the pipeline service
 account cannot read, Chains signs with the transparency log disabled, and RHACS
 checks the signer when a Deployment is created. That suits an air gap, where
-there is no Fulcio and no Rekor, at the cost of key custody and rotation.
+there is no certificate authority or transparency log to reach, at the cost of
+key custody and rotation.
 
-The workshop's track 5 also shows the key-based approach: it signs with
-`cosign sign --key ... --tlog-upload=false` and verifies against a public key
-alone. The workshop notes that its own cluster stayed connected during that
-step, so it shows the mechanism rather than a real disconnected run. The
-clavis Python lane and its transfer gate exercise the disconnected side.
-
-The two signatures are independent. Lightwell's provenance signature covers
-the dependency Red Hat built; the clavis Chains signature covers the image the
-lane built from it. A remediated dependency is checked against the first, and
-the image that carries it is admitted on the second.
+A connected target can sign keyless instead. The build's service account
+identity earns a short-lived certificate from Fulcio, the signature is recorded
+in the Rekor transparency log, and Conforma (the `ec` CLI) checks the policy.
+Nothing long-lived needs guarding, but the verifier must reach the certificate
+authority's trust root and the log.
 
 ## Implementation checklist
 
@@ -542,7 +516,7 @@ Before the first remediated pin lands, the deployment needs:
 - **The fix exists only on a line you cannot take:** a Lightwell remediated
   build, pinned like any other version and pushed through the same gates.
 - **The target is connected and you want no long-lived keys:** keyless signing
-  with Trusted Artifact Signer and Conforma, as the workshop does.
+  with Trusted Artifact Signer and Conforma.
 - **The target is air-gapped:** key-based signing with the log off, as clavis
   does, with the public key carried to the high side.
 
@@ -562,6 +536,35 @@ whether the result is allowed to run.
 - Lightwell's SLSA provenance is checked with cosign against published keys,
   and the scan gate is the step to watch, because RHACS may not recognize the
   Lightwell advisory, and that is unconfirmed.
+
+## Comparing clavis with the Lightwell workshop
+
+You do not need the Lightwell workshop to follow this appendix. If you have
+run Red Hat's public Lightwell supply-chain workshop, this section maps it onto
+clavis. The workshop walks one Java application through seven tracks on
+OpenShift. Most tracks have a clavis counterpart; the table names the module
+that covers the same ground and what differs.
+
+| Workshop track | What it does | clavis counterpart | What differs |
+|---|---|---|---|
+| 1. Verified base-image mirror | Verifies the published Hummingbird index, mirrors it with `oc-mirror`, re-verifies the internal digest | [Project Hummingbird: a smaller runtime base]({{ '/docs/hummingbird/' | relative_url }}) | clavis builds on UBI 10 and treats Hummingbird as a FIPS-conditional option |
+| 2. Dependency selection | Points Maven at an in-cluster Nexus proxy and pins the `.rhlw` coordinate from the OSV record | [Check the pins]({{ '/docs/check-the-pins/' | relative_url }}) | The clavis Java lane resolves from public Maven repositories; there is no proxy |
+| 3. Golden-path source | Records the base digest and library versions in a Gitea repository; merges a Renovate pull request | [Build the Quarkus image]({{ '/docs/build-the-quarkus-image/' | relative_url }}) | Both use Renovate; the workshop runs it live, clavis ships the configuration |
+| 4. Hermetic build | Forbid-list for public fetches, prefetched dependencies, an egress NetworkPolicy on the build pod, a CycloneDX SBOM | [Building with no network]({{ '/docs/transfer-gate-and-offline-build/' | relative_url }}), [SBOM with Syft]({{ '/docs/generate-the-sbom/' | relative_url }}) | clavis makes only the Python lane hermetic (`--no-index --require-hashes`); its SBOMs are SPDX |
+| 5. Signing and policy | Keyless signing with Trusted Artifact Signer, a Conforma policy check, then a key-based variant for disconnected verification | [Sign with Tekton Chains]({{ '/docs/sign-with-chains/' | relative_url }}), [Enforce signed-only admission]({{ '/docs/signed-only-admission/' | relative_url }}) | clavis signs with a key only, and RHACS enforces the signer at admission |
+| 6. GitOps promotion | Argo CD deploys the signed digest to stage, then promotes the same digest to production | Argo CD delivery by digest | Same pattern; clavis adds Argo Rollouts |
+| 7. Compliance evidence | Stores SBOMs and the OSV advisory in Trusted Profile Analyzer; reads the OpenVEX statement and ACS results | [The scan gate]({{ '/docs/scan-gate/' | relative_url }}), [The productized path: RHTAP and Konflux]({{ '/docs/productized-path/' | relative_url }}) | clavis keeps evidence as referrer tags in the registry and has no VEX step |
+
+Two pieces inside those tracks have no clavis equivalent: choosing the
+remediated coordinate from the OSV record in track 2, and reading the OpenVEX
+statement in track 7. Those two are where Lightwell adds something clavis
+lacks, and they are the steps this appendix designs.
+
+The workshop signs keyless by default, and its track 5 also shows the
+key-based approach with `cosign sign --key ... --tlog-upload=false`, verified
+against a public key alone. Its cluster stays connected during that step, so
+it shows the mechanism rather than a disconnected run; the clavis Python lane
+and its transfer gate exercise the disconnected side.
 
 ## For deeper coverage
 

@@ -291,7 +291,7 @@ divider("08", "In the field and productized paths", "Where the pattern applies i
 
 // ---- Lightwell remediated dependencies ----------------------------------------
 divider("09", "Lightwell remediated dependencies", "When the fix exists only on a line you cannot take: where a remediated build enters the loop.",
-  "This section covers the case the loop so far assumes away: a CVE whose fix exists upstream only on a release line you cannot move to. Lightwell supplies a security-only backport on the line you run. Everything in this section is the integration design from the tutorial's appendix. The clavis steps are the ones the earlier sections ran; the Lightwell steps follow the Red Hat Lightwell Network documentation and the public Lightwell workshop, and the configuration has not been run against the Lightwell repositories in this project. Tell the audience this before the first slide.");
+  "This section covers the case the loop so far assumes away: a CVE whose fix exists upstream only on a release line you cannot move to. Lightwell supplies a security-only backport on the line you run. Everything in this section is the integration design from the tutorial's appendix. The clavis steps are the ones the earlier sections ran; the Lightwell steps follow the Red Hat Lightwell Network documentation, and the configuration has not been run against the Lightwell repositories in this project. Tell the audience this before the first slide.");
 
 {
   const s = S();
@@ -302,7 +302,7 @@ divider("09", "Lightwell remediated dependencies", "When the fix exists only on 
     "Signed artifacts with SLSA build provenance, in each ecosystem's native repository format.",
     "Every fix ships with an OSV record naming the fixed version and an OpenVEX statement by package URL.",
   ], { fontSize: 17 });
-  addNotes(s, "The public Lightwell workshop describes Lightwell as the Red Hat and IBM initiative that maintains third-party application dependencies: libraries, frameworks, build tools and the transitive dependencies they pull in. The output is narrow: a security-only fix on the version you already run, marked with an rhlw suffix and a counter. The artifacts are signed with SLSA provenance, and each fix comes with an advisory. The OSV record's fixed event names the remediated version, and the OpenVEX document marks the upstream coordinate affected and the remediated one fixed. The example coordinate on this slide is the workshop's own.");
+  addNotes(s, "Lightwell is the Red Hat and IBM initiative that maintains third-party application dependencies: libraries, frameworks, build tools and the transitive dependencies they pull in. The output is narrow: a security-only fix on the version you already run, marked with an rhlw suffix and a counter. The artifacts are signed with SLSA provenance, and each fix comes with an advisory. The OSV record's fixed event names the remediated version, and the OpenVEX document marks the upstream coordinate affected and the remediated one fixed. The example coordinate on this slide is the one used throughout the section.");
 }
 
 {
@@ -316,7 +316,7 @@ divider("09", "Lightwell remediated dependencies", "When the fix exists only on 
   const s = S();
   addDiagramSlide(s, "LIGHTWELL · WHERE IT FITS", "Lightwell supplies the input; clavis decides", "lightwell-fit",
     "The remediated build enters through an internal repository; the scan gate is the step to watch.");
-  addNotes(s, "Left side: Lightwell backports the fix onto your line and publishes the remediated build with its advisory. Right side: clavis pulls it through a repository into the lane build, then runs the scan gate, Chains signing and admission exactly as before. The amber arrow is the open question. RHACS matches components against its own vulnerability data, and the workshop says policy evaluation is separate and that loading an advisory does not guarantee ACS recognizes it, so treat that as unconfirmed. So a scanner that keys the CVE on the upstream line can still flag the remediated build. We come back to that on the retest slide.");
+  addNotes(s, "Left side: Lightwell backports the fix onto your line and publishes the remediated build with its advisory. Right side: clavis pulls it through a repository into the lane build, then runs the scan gate, Chains signing and admission exactly as before. The amber arrow is the open question. RHACS matches components against its own vulnerability data, and Red Hat's Lightwell workshop says policy evaluation is separate and that loading an advisory does not guarantee ACS recognizes it, so treat that as unconfirmed. So a scanner that keys the CVE on the upstream line can still flag the remediated build. We come back to that on the retest slide.");
 }
 
 {
@@ -367,8 +367,8 @@ divider("09", "Lightwell remediated dependencies", "When the fix exists only on 
     "    </dependency>",
     "  </dependencies>",
     "</dependencyManagement>",
-  ], "Design shape, using the workshop's example coordinate. settings.xml adds the Remediated repository with ${env.*} credentials.", { fontSize: 12 });
-  addNotes(s, "Walk the two entries. The first is the remediated coordinate, the workshop's example, and it wins over the BOM for that one artifact. The second is the existing BOM import, unchanged, still setting every other version. The matching settings.xml has a server and a repository with the same id, lightwell-remediated, because that is how Maven pairs a credential with a URL; the username and password are environment references that Maven reads at build time. The exact rhlw version is the control: it fixes that one coordinate, and review of the pom change is what keeps it. This is the design shape from the appendix, not output from a run.");
+  ], "Design shape, using the example coordinate. settings.xml adds the Remediated repository with ${env.*} credentials.", { fontSize: 12 });
+  addNotes(s, "Walk the two entries. The first is the remediated coordinate, the example used throughout, and it wins over the BOM for that one artifact. The second is the existing BOM import, unchanged, still setting every other version. The matching settings.xml has a server and a repository with the same id, lightwell-remediated, because that is how Maven pairs a credential with a URL; the username and password are environment references that Maven reads at build time. The exact rhlw version is the control: it fixes that one coordinate, and review of the pom change is what keeps it. This is the design shape from the appendix, not output from a run.");
 }
 
 {
@@ -430,9 +430,9 @@ divider("09", "Lightwell remediated dependencies", "When the fix exists only on 
 
 {
   const s = S();
-  addDiagramSlide(s, "LIGHTWELL · TRUST MODELS", "Keyless in the workshop, key-based in clavis", "signing-trust-roots",
+  addDiagramSlide(s, "LIGHTWELL · TRUST MODELS", "Two signatures, two trust models", "signing-trust-roots",
     "Lightwell's provenance signature covers the dependency; the Chains signature covers the image built from it.");
-  addNotes(s, "The Lightwell workshop signs keyless by default: a service account identity gets a short-lived Fulcio certificate, the signature is logged in Rekor, and Conforma checks policy. Nothing long-lived to guard, but the verifier needs the trust root and the log. clavis signs with a key held in a Secret the pipeline cannot read, with the transparency log off, and RHACS checks the signer at admission; that works across an air gap at the cost of key custody. The two signatures are independent: Lightwell's provenance covers the dependency Red Hat built, and Chains covers the image the lane built from it.");
+  addNotes(s, "Two signatures, independent of each other: Lightwell's provenance covers the dependency Red Hat built, and Chains covers the image the lane built from it. A remediated dependency is checked against the first, and the image is admitted on the second. clavis signs with a key held in a Secret the pipeline cannot read, with the transparency log off, and RHACS checks the signer at admission; that works across an air gap at the cost of key custody. A connected target can sign keyless instead: a service account identity gets a short-lived Fulcio certificate, the signature is logged in Rekor, and Conforma checks policy. Nothing long-lived to guard, but the verifier needs the trust root and the log.");
 }
 
 {
@@ -462,7 +462,7 @@ divider("09", "Lightwell remediated dependencies", "When the fix exists only on 
     "Air-gapped target: key-based signing with the log off, public key carried to the high side.",
     "No Nexus or Artifactory required: Maven reads several repositories; Python uses the curated mirror.",
   ], { fontSize: 16 });
-  addNotes(s, "Close the section on the decision rules. If upstream has a fix you can take, you do not need Lightwell. If the fix exists only on a line you cannot move to, the remediated build is the fix, and it goes through the same gates. Keyless signing suits a connected target; key-based suits an air gap. And a repository manager is optional: the workshop uses Nexus, and it helps in production for one credential, caching and one endpoint, but Maven can read several repositories directly and the Python lane already has its curated mirror. The two compose: Lightwell decides what goes into the build, clavis decides whether the result is allowed to run.");
+  addNotes(s, "Close the section on the decision rules. If upstream has a fix you can take, you do not need Lightwell. If the fix exists only on a line you cannot move to, the remediated build is the fix, and it goes through the same gates. Keyless signing suits a connected target; key-based suits an air gap. And a repository manager is optional: it helps in production for one credential, caching and one endpoint, but Maven can read several repositories directly and the Python lane already has its curated mirror. The two compose: Lightwell decides what goes into the build, clavis decides whether the result is allowed to run.");
 }
 
 {
