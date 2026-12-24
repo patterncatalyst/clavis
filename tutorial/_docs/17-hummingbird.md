@@ -78,7 +78,7 @@ The rules that keep this pattern working:
 
 This split is also how clavis already works. The Python lane compiles
 `cryptography` from source against the system OpenSSL in a UBI build stage
-(see [FastAPI service and air-gap crypto]({{ '/docs/fastapi-and-openssl/' | relative_url }})),
+(see [Build the FastAPI image]({{ '/docs/fastapi-and-openssl/' | relative_url }})),
 then ships a slim runtime. Swapping the runtime base changes only the second
 `FROM`.
 
@@ -178,7 +178,7 @@ ships a validated module, and a program needs the second. Before adopting a Humm
 If any step fails, keep the crypto-bearing runtime on UBI and use the minimal
 base for services that do no regulated cryptography. The check in step 4 needs
 the same FIPS-enabled cluster that
-[The FIPS chapter]({{ '/docs/fips-provable-and-deferred/' | relative_url }}) already marks as
+[FIPS: provable and deferred]({{ '/docs/fips-provable-and-deferred/' | relative_url }}) already marks as
 outside what this tutorial can demonstrate.
 
 ## What you learned

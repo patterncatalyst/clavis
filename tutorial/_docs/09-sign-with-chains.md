@@ -1,152 +1,211 @@
 ---
-title: "Signing design"
-description: "Design signing so the pipeline never signs an image that failed its scan gate, and so a verifier can tell a gated image from one that is only signed: key-based cosign through Tekton Chains, no transparency log, a late emit task, and a provenance check."
-duration: 40 minutes
+title: "Sign with Tekton Chains"
+description: "Read how Tekton Chains is configured to sign with a cluster key and no transparency log, verify the signature and the SLSA provenance on the image the pipeline built, and see why a signature alone does not prove the image passed the gate."
+duration: 30 minutes
 order: 9
 part: "Supply-chain integrity"
-label: "Chapter"
-kind: concept
+label: "Module"
+kind: module
 permalink: /docs/sign-with-chains/
 ---
 
-## Learning objectives
-
-By the end of this chapter you can:
-
-- Explain why clavis signs with a key-based cosign setup, with no Rekor and no Fulcio.
-- Describe how Tekton Chains decides which images in a TaskRun are signable.
-- Say why the await task emits `BUILT_REPO` and `BUILT_SHA` instead of `IMAGE_URL` and `IMAGE_DIGEST`.
-- Trace why an image that fails the scan gate is never signed.
-
-## Diagram
-
-{% include excalidraw.html file="emit-after-gate-chains" alt="Task chain showing await-buildrun emitting BUILT_REPO and BUILT_SHA which Chains ignores, the scan gate, and the post-gate emit-image task emitting IMAGE_URL and IMAGE_DIGEST which Chains signs; a failed gate stops before emit-image" caption="Figure 10.1: Only the task after the gate emits results whose names Chains recognises. A failed gate means that task never runs." %}
-
 ## Why this matters
 
-This is the chapter that carries the main lesson of the pipeline. Everything before it is plumbing you could reorder without much harm. The position of one task, and the spelling of two result names, decides whether the pipeline can sign an image that failed its scan.
+The signature is what later stages trust: admission refuses images without one, and auditors read the provenance attached to it. Two design choices decide what that signature means. Chains signs any image named by results ending in `IMAGE_URL` and `IMAGE_DIGEST`, so the pipeline produces those results only in its last task, after the scan gate. And because Chains signs from any run on the cluster, a verifier has to check the provenance as well as the signature. In this module you verify both on the image you built.
 
-The sources are `tekton/README.md` ("Why a separate emit task"), `tekton/tasks/emit-image.yaml`, and `tekton/tasks/await-buildrun.yaml` in the [clavis-java repository](https://github.com/patterncatalyst/clavis-java). The live Chains configuration is not in this chapter. It is delivered on the cluster and is covered in a later chapter; this one is the design that configuration relies on.
+{% include excalidraw.html file="emit-after-gate-chains" alt="Task chain showing await-buildrun emitting BUILT_REPO and BUILT_SHA which Chains ignores, the scan gate, and the post-gate emit-image task emitting IMAGE_URL and IMAGE_DIGEST which Chains signs; a failed gate stops before emit-image" caption="Figure 9.1: Only the task after the gate emits results whose names Chains recognises" %}
 
-## The signing model
+## Learning objectives
 
-clavis signs with a key pair held on the cluster, driven by Tekton Chains, and the signatures are in the cosign format, so `cosign verify` checks them. Three choices follow from the environment.
+- Read the Chains settings: an x509 signer, storage in the registry, and no transparency log.
+- Confirm the private key sits where no pipeline can read it.
+- Verify the image's signature and read its SLSA provenance with `cosign`.
+- Run the check that tells a gated image from one that is only signed.
 
-**Key-based, not keyless.** Keyless signing exchanges an OIDC identity for a short-lived certificate from Fulcio. That needs an identity provider reachable by Fulcio and, for the signature to be verifiable later, a public transparency log. The air-gapped lane has neither. A static key pair is the form of signing that works the same on the connected and disconnected sides. The cost is key custody: the private key is a Secret on the cluster, it is never committed, and rotating it is an operational task that keyless signing avoids.
+## Before you start
 
-**No Rekor.** Rekor is the public transparency log that gives keyless signatures their audit trail. Chains is configured with transparency disabled, so signing does not try to reach a log that does not exist in the gap. The trade-off is explicit: you lose a third-party witness that the signature existed at a given time. Verification relies on possession of the public key and on the integrity of where signatures are stored.
+Finish [Run the Java pipeline]({{ '/docs/run-the-java-pipeline/' | relative_url }}), and the checkpoint of [The scan gate]({{ '/docs/scan-gate/' | relative_url }}) so its session directory is gone. You need `cosign`, `openssl` and `jq` from [Start here]({{ '/docs/start-here/' | relative_url }}).
 
-**No Fulcio.** Follows from the first choice. There are no certificates, only a key.
+## Step 1: Read the Chains settings
 
-Chains stores signatures and attestations next to the image in the OCI registry, in the same referrer-adjacent way the SBOM was attached in the [SBOM chapter]({{ '/docs/generate-the-sbom/' | relative_url }}). The signing configuration is applied from the GitOps repository, in `infrastructure/tektonconfig.yaml`. These are the settings that matter, as they appear in the `chains-config` ConfigMap:
-
-```yaml
-data:
-  artifacts.oci.storage: "oci"            # image signatures go to the registry
-  artifacts.oci.signer: "x509"            # key-based cosign signer, no Fulcio
-  artifacts.pipelinerun.storage: "oci"    # PipelineRun provenance goes to the registry
-  artifacts.taskrun.storage: ""           # no TaskRun attestations
-  transparency.enabled: "false"           # no Rekor upload
+```bash
+eval "$(crc oc-env)"
+oc get tektonconfig config -o jsonpath='{.spec.chain}' |
+  jq 'with_entries(select(.key | test("signer|storage|format|transparency")))'
 ```
 
-The private key is a Secret in the same `openshift-pipelines` namespace as the Chains controller, because Chains signs from there and nowhere else. Pipeline namespaces never hold it, so a compromised build pod cannot read it, although, as the section on what a signature proves shows, it does not need to. The key is an ECDSA P-256 key that openssl generates, stored unencrypted as `x509.pem` because that is the form the Chains x509 signer reads, so anyone who can read Secrets in that namespace, or read etcd, holds the key; encrypt etcd, or use a KMS-backed signer, in production. The public half is the part other components receive: the admission policy that decides what may run uses it to verify signatures. `transparency.enabled=false` matters because Chains would otherwise attempt an upload to a log the gap cannot reach.
+Expected output:
 
-## How Chains finds the image to sign
-
-Chains does not watch registries. It watches completed TaskRuns and PipelineRuns and looks at their results. To decide that a result is an image worth signing, it uses type hinting: a result whose name ends with `IMAGE_URL` is read as an image repository, and one ending with `IMAGE_DIGEST` is read as its digest. When a single TaskRun has both, Chains signs `url@digest`.
-
-The matching is a suffix test and never an equality test. That detail is the whole story. Any result named `X_IMAGE_URL` is also picked up.
-
-## The mistake this design avoids
-
-The natural first draft of this pipeline has the await task emit the image it found:
-
-```yaml
-results:
-  - name: IMAGE_URL
-  - name: IMAGE_DIGEST
+```text
+{
+  "artifacts.oci.format": "simplesigning",
+  "artifacts.oci.signer": "x509",
+  "artifacts.oci.storage": "oci",
+  "artifacts.pipelinerun.format": "in-toto",
+  "artifacts.pipelinerun.signer": "x509",
+  "artifacts.pipelinerun.storage": "oci",
+  "artifacts.taskrun.format": "in-toto",
+  "artifacts.taskrun.storage": "",
+  "transparency.enabled": "false"
+}
 ```
 
-That works functionally. It also means Chains signs the image the moment the await TaskRun completes, which is before the SBOM and before the scan gate. The pipeline would then continue to the gate, the gate would fail, and the image would already carry a valid signature. Anyone verifying that image later would see a good signature and have no record that it failed policy.
+These come from `clavis-gitops/infrastructure/tektonconfig.yaml`, applied in module 3. Chains signs images and PipelineRun provenance with the `x509` signer, a key it reads from a Secret, and stores both in the registry next to the image. TaskRun attestations are off; the PipelineRun's provenance covers every task.
 
-Renaming to `BUILT_IMAGE_URL` does not fix it, because that still ends in `IMAGE_URL`. The comment in the real task says exactly this:
+Keyless signing would swap an OIDC identity for a short-lived Fulcio certificate and record it in the Rekor transparency log. The air-gapped lane reaches neither, so both lanes use one key, and `transparency.enabled` is false so Chains never tries to upload to a log it cannot reach. The cost is key custody, and the loss of a third-party record of when each signature was made.
 
-```yaml
-results:
-  # Named WITHOUT an IMAGE_URL / IMAGE_DIGEST suffix on purpose. Tekton Chains
-  # type-hints signable images by strings.HasSuffix(name, "IMAGE_URL") and
-  # HasSuffix(name, "IMAGE_DIGEST"), so BUILT_IMAGE_URL would still match and
-  # Chains would sign this TaskRun's image BEFORE the scan gate. BUILT_REPO /
-  # BUILT_SHA do not match; only the post-gate emit-image task emits IMAGE_*.
-  - name: BUILT_REPO
-    description: Image repository (no tag, no digest).
-  - name: BUILT_SHA
-    description: Pushed image digest, sha256:<64 hex>.
+{% include excalidraw.html file="chains-sign-verify" alt="In openshift-pipelines, a Succeeded PipelineRun with IMAGE_URL and IMAGE_DIGEST results is signed by the Chains controller using x509.pem from Secret signing-secrets. Chains pushes a .sig signature and a .att SLSA provenance tag beside the image in the internal registry. Verifiers holding only the public key, cosign and verify-signing.sh, and RHACS admission through the clavis-chains integration, read the signature." caption="Figure 9.2: Chains signs with the private key; everything else verifies with the public half" %}
+
+## Step 2: Find the key and who can read it
+
+{% raw %}
+```bash
+oc get secret signing-secrets -n openshift-pipelines \
+  -o go-template='{{range $k, $v := .data}}{{$k}}{{"\n"}}{{end}}'
+for v in get list watch; do
+  printf '%s ' "$v"
+  oc auth can-i "$v" secrets -n openshift-pipelines --as=system:serviceaccount:clavis:pipeline
+done
+```
+{% endraw %}
+
+Expected output:
+
+```text
+cosign.pub
+x509.pem
+get no
+list no
+watch no
 ```
 
-`BUILT_REPO` and `BUILT_SHA` end in `REPO` and `SHA`, so neither hint matches. The await TaskRun is invisible to the signer, while the downstream tasks can still consume its values through `$(tasks.await-buildrun.results.BUILT_REPO)`.
+The first command prints key names only, never values. `x509.pem` is the ECDSA P-256 private key [Bootstrap the platform]({{ '/docs/bootstrap-the-platform/' | relative_url }}) generated, unencrypted because that is the form the Chains x509 signer reads; `cosign.pub` is its public half. The Secret sits in the Chains controller's namespace, and the `pipeline` ServiceAccount that runs every build can neither get, list nor watch Secrets there; step 5 checks the high-side identities too. Anyone who can read Secrets in `openshift-pipelines`, or read etcd, holds the key and can sign any image so that admission accepts it; in production, encrypt etcd or use a KMS-backed signer. To rotate, run `infrastructure/signing-key.sh --replace` and then `stackrox/bootstrap.sh` again, which points the `clavis-chains` integration at the new public key. From then on admission trusts only the new key, so images signed with the old one must be rebuilt before they are deployed again. With no transparency log, nothing records when an old signature was made, which is why rotation replaces trust in the old key outright.
 
-## The emit task
+## Step 3: Verify the signature
 
-```yaml
-results:
-  - name: IMAGE_URL
-  - name: IMAGE_DIGEST
-steps:
-  - name: emit
-    script: |
-      #!/bin/bash
-      set -euo pipefail
-      [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "bad digest: $DIGEST" >&2; exit 1; }
-      printf '%s' "$URL" > "$(results.IMAGE_URL.path)"
-      printf '%s' "$DIGEST" > "$(results.IMAGE_DIGEST.path)"
-      echo "emitted ${URL}@${DIGEST}"
+Open a registry session as in [SBOM with Syft]({{ '/docs/generate-the-sbom/' | relative_url }}). `cosign` reads the CA from `SSL_CERT_FILE` and the login from `DOCKER_CONFIG`; the `cos` function sets both for each `cosign` command only, so the rest of your shell keeps its own settings:
+
+{% raw %}
+```bash
+reg=$(oc get route default-route -n openshift-image-registry -o jsonpath='{.spec.host}')
+work=$(mktemp -d "${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}/clavis.XXXXXX")
+trap 'rm -rf -- "$work"' EXIT
+oc get configmap default-ingress-cert -n openshift-config-managed \
+  -o jsonpath='{.data.ca-bundle\.crt}' > "$work/ca.pem"
+oc registry login --registry="$reg" --to="$work/config.json"
+cos() { SSL_CERT_FILE="$work/ca.pem" DOCKER_CONFIG="$work" cosign "$@"; }
+digest=$(oc get pipelinerun -n clavis --sort-by=.metadata.creationTimestamp \
+  -o jsonpath='{range .items[?(@.status.conditions[0].reason=="Succeeded")]}{.status.results[?(@.name=="IMAGE_DIGEST")].value}{"\n"}{end}' | tail -1)
+img="$reg/clavis/clavis-java@$digest"
+cos verify --key k8s://openshift-pipelines/signing-secrets --insecure-ignore-tlog "$img" | jq '.[0].critical'
+```
+{% endraw %}
+
+Expected output (digests differ):
+
+```text
+Saved credentials for default-route-openshift-image-registry.apps-crc.testing into /run/user/1000/clavis.Hn2Qe8wLzT/config.json
+WARNING: Skipping tlog verification is an insecure practice that lacks transparency and auditability verification for the signature.
+
+Verification for default-route-openshift-image-registry.apps-crc.testing/clavis/clavis-java@sha256:f4443d5aa5651c622a33de54c87d9ced331737716998a23f05bc60d3f0b6a630 --
+The following checks were performed on each of these signatures:
+  - The cosign claims were validated
+  - The signatures were verified against the specified public key
+{
+  "identity": {
+    "docker-reference": "image-registry.openshift-image-registry.svc:5000/clavis/clavis-java"
+  },
+  "image": {
+    "docker-manifest-digest": "sha256:f4443d5aa5651c622a33de54c87d9ced331737716998a23f05bc60d3f0b6a630"
+  },
+  "type": "cosign container image signature"
+}
 ```
 
-The task does no work on the image. Its job is to republish the reference under the names Chains recognises. The pipeline places it after the gate:
+`k8s://openshift-pipelines/signing-secrets` tells cosign to read `cosign.pub` from that Secret with your `oc` login. The signed claim names the digest, so the signature covers exactly those bytes. `--insecure-ignore-tlog` skips only the transparency-log lookup, which this design turned off; TLS and the signature are still checked. On macOS, Go ignores `SSL_CERT_FILE`, so add `$work/ca.pem` to the keychain or run this step on Linux.
 
-```yaml
-- name: emit-image
-  runAfter: [scan-gate]
+## Step 4: Read the provenance
+
+```bash
+cos verify-attestation --key k8s://openshift-pipelines/signing-secrets --insecure-ignore-tlog \
+  --type slsaprovenance "$img" 2>"$work/att.err" |
+  jq -r '.payload | @base64d | fromjson | .predicate | select(.buildType | endswith("/PipelineRun")) |
+    "pipeline: \(.invocation.environment.labels["tekton.dev/pipeline"])",
+    "revision: \(.invocation.parameters["git-revision"])",
+    (.buildConfig.tasks[] | "task: \(.name) \(.status)")'
 ```
 
-Because Tekton skips a task whose predecessor failed, a failed gate means `emit-image` never executes, never produces `IMAGE_*` results, and Chains has nothing to sign. The safety property is structural. It does not rely on a conditional that someone could edit away or on Chains being told "skip this one". This pipeline cannot produce a signature for an image that failed its gate. That is a property of the pipeline, not of the key: the next section shows what it does not cover.
+Expected output:
 
-The digest check is a small second guard. The value is validated against `sha256:` plus 64 hex characters before it is written, so a malformed or empty digest cannot be emitted as a signable reference. Parameters are passed as environment variables, as in the gate task, so their content is never interpreted as shell.
+```text
+pipeline: clavis-java-build
+revision: 538e086d91d7a75665d6fd043c25d73b0f1603d6
+task: create-buildrun Succeeded
+task: await-buildrun Succeeded
+task: syft-sbom Succeeded
+task: scan-gate Succeeded
+task: emit-image Succeeded
+```
 
-The pipeline also exposes `IMAGE_URL` and `IMAGE_DIGEST` as pipeline-level results, sourced from `emit-image`, which are present only if every task, gate included, succeeded.
+The attestation is a SLSA provenance document Chains wrote for the PipelineRun and signed with the same key. It records the pipeline, the commit and the outcome of every task. This is what tells a gated image apart from one that is only signed: Chains signs the image named by any run's results, so running the `clavis-emit-image` task on its own with an unscanned digest would produce a signature that `cosign verify` accepts. Only the provenance shows that the `scan-gate` task ran and succeeded for this digest. That task blocks only what Central enforces: with no enforced build-stage policy it succeeds for every image, so the provenance says "gated" only as truly as [The scan gate]({{ '/docs/scan-gate/' | relative_url }}) step 1 holds. The provenance records the pipeline's name but not its namespace. The admission policies from module 3 stop the `pipeline` ServiceAccount from creating Tasks or changing the pipeline in `clavis` and `clavis-highside`, and refuse a Pipeline named `clavis-java-build` in any other namespace, so the name can be trusted as far as those policies hold; release admins and cluster administrators can still change them. If the command prints nothing, `cat "$work/att.err"` shows why cosign refused.
 
-## What a signature proves
+## Step 5: Run the full signing check
 
-Chains signs the image named in the results of any TaskRun or PipelineRun on the cluster. Running `clavis-emit-image` on its own, with a digest that never went through the gate, produces a signature that `cosign verify --key` accepts. Turning off TaskRun attestations does not change that: Chains still signs the image from a bare TaskRun and only skips the provenance. So a valid signature means "some run on this cluster named this image". Anyone allowed to create a TaskRun can get the key to sign an image they choose.
+```bash
+"$CLAVIS_HOME/clavis-gitops/infrastructure/verify-signing.sh" "clavis/clavis-java@$digest"
+```
 
-The provenance is what tells a gated image apart. Chains writes a SLSA provenance attestation for each PipelineRun, signed with the same key, recording the pipeline name and the status of every task in it. A verifier checks that one attestation on the image comes from a `clavis-java-build` run in which `syft-sbom`, `scan-gate` and `emit-image` succeeded, with the image's digest as the subject. `infrastructure/verify-signing.sh` in the GitOps repository does exactly that, and it fails on the image signed by the bare TaskRun even though that image's signature verifies.
+Expected output:
 
-Two limits remain. The provenance records the pipeline's name but not its namespace, so a look-alike pipeline with the same name and task names in another namespace would pass; limit who may create Pipelines, Tasks and PipelineRuns. And a deploy-time admission check that verifies only signatures has the same blind spot, so admission has to check the provenance too.
+```text
+PASS  signers: image, PipelineRun provenance                   (x509,x509)
+PASS  storage: image, PipelineRun provenance                   (oci,oci)
+PASS  TaskRun attestations off                                 ()
+PASS  transparency log off                                     (false)
+PASS  signing-secrets holds the key pair                       (cosign.pub,x509.pem)
+PASS  clavis:pipeline cannot get/list/watch the key            (no,no,no)
+PASS  clavis-highside:pipeline cannot get/list/watch the key   (no,no,no)
+PASS  clavis-highside:clavis-builder cannot get/list/watch the key (no,no,no)
+PASS  cosign verify --key                                      (verified)
+PASS  provenance from a gated clavis-java-build run            (gated)
+PASS  a different key is rejected                              (mismatch)
+```
 
-## Fragile bits
+The script repeats steps 1 to 4 and adds what a careful verifier checks: no build identity can read the key, the provenance's subject is this digest, and `syft-sbom`, `scan-gate` and `emit-image` all succeeded in a `clavis-java-build` run. It reads the image through the same route, with its own temporary login and CA.
 
-- The design depends on Chains' suffix matching behaving as described. If a future Chains release changes type hinting, the naming guard needs revisiting. A test that runs a failing gate and confirms no signature appears is the check that matters.
-- Any new task that someone adds with a result ending in `IMAGE_URL` or `IMAGE_DIGEST` before the gate reopens the hole. Result naming is part of the security contract here.
-- A verifier that checks only the signature accepts images signed through any run on the cluster. Check the provenance.
-- Key-based signing without a transparency log means verification trusts your key handling. Plan for rotation before you need it.
+## Try it: verify with a different key
 
-## What is provable where
+Generate a throwaway public key and verify against it:
 
-The result naming and task ordering are readable in the YAML and can be checked statically. On OpenShift Local, Chains signed an image named by `IMAGE_URL` and `IMAGE_DIGEST` results, signed it from a bare TaskRun as well as from a PipelineRun, and wrote PipelineRun provenance in the shape the provenance check reads. That a failed gate leaves no signature from the full pipeline needs the scan gate, and so the vulnerability scanner, running on the cluster; it has not been observed yet.
+```bash
+openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 | openssl pkey -pubout > "$work/other.pub"
+cos verify --key "$work/other.pub" --insecure-ignore-tlog "$img" >/dev/null
+echo "exit=$?"
+```
 
-## What you learned
+Expected output:
 
-- Chains signs by suffix-matching result names, so naming is a control.
-- The await task emits `BUILT_REPO` and `BUILT_SHA`, which Chains ignores. Only the post-gate `emit-image` emits `IMAGE_URL` and `IMAGE_DIGEST`.
-- A failed gate prevents `emit-image` from running, so this pipeline never signs an image that failed.
-- Chains signs whatever any run names, so the signature alone does not prove the gate ran; the signed provenance does.
-- Key-based cosign with no Rekor and no Fulcio is what works in the air gap, at the cost of owning the key.
+```text
+WARNING: Skipping tlog verification is an insecure practice that lacks transparency and auditability verification for the signature.
+Error: no matching signatures: invalid signature when validating ASN.1 encoded signature
+error during command execution: no matching signatures: invalid signature when validating ASN.1 encoded signature
+exit=12
+```
 
-The last chapter in this part takes on a different kind of claim: which of these properties you can show on a laptop-class cluster, and which need FIPS hardware.
+The signature is valid, but not for this key. A verifier that trusts the clavis key accepts the image, and one that trusts any other key refuses it, which is what RHACS does at admission in the next module.
+
+## Checkpoint
+
+```bash
+rm -rf -- "$work"
+"$CLAVIS_HOME/clavis-gitops/infrastructure/verify-signing.sh" "clavis/clavis-java@$digest"
+```
+
+The first command ends your registry session; the script opens its own. All 11 result lines start with `PASS`, as in step 5; a `FAIL` line names the check and what it found. Next, [Enforce signed-only admission]({{ '/docs/signed-only-admission/' | relative_url }}) makes the cluster refuse images this key did not sign.
 
 ## For deeper coverage
 
-- The Tekton Chains documentation on type hinting, signer configuration, and storage backends.
-- The cosign documentation on key-based signing and verification.
-- The SLSA specification, for how signed provenance fits into build integrity levels.
+- The Tekton Chains documentation (tekton.dev/docs/chains), on signers, storage backends and type hinting.
+- The Sigstore cosign documentation (docs.sigstore.dev), on key-based verification and `verify-attestation`.
+- The SLSA provenance specification (slsa.dev), version 0.2, the format Chains writes.
+- Cassie Crossley, *Software Supply Chain Security*, O'Reilly, on build provenance and signing.

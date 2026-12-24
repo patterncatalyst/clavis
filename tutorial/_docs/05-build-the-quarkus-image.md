@@ -203,7 +203,7 @@ curl -s 127.0.0.1:8080/tls-selftest | jq -r '"\(.protocol) \(.namedGroup)"'
 podman stop clavis-java
 ```
 
-The output is `OK`, then `TLSv1.3 secp256r1`, then the container name as `podman` stops it. Next, [Shipwright and Tekton for the Java build]({{ '/docs/run-the-java-pipeline/' | relative_url }}) builds the same Containerfile on the cluster with Shipwright.
+The output is `OK`, then `TLSv1.3 secp256r1`, then the container name as `podman` stops it. Next, [Run the Java pipeline]({{ '/docs/run-the-java-pipeline/' | relative_url }}) builds the same Containerfile on the cluster with Shipwright.
 
 ## For deeper coverage
 

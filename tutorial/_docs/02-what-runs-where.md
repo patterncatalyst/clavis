@@ -35,7 +35,7 @@ OpenShift Local has no `fips: true` install option. Three claims depend on the F
 - **Java completes a TLS 1.3 handshake under the FIPS security filter.** The failure that the post-quantum group exclusion avoids only happens when the filter is enforced.
 - **The image stays inside the platform's validated module.** The static half of this one runs anywhere: the Containerfiles start from UBI and the Python lane vendors no crypto wheels, which a script confirms by reading files.
 
-Both services expose self-test endpoints (`/crypto-selftest` and `/tls-selftest` in Java, a crypto self-test in Python), so on a FIPS cluster these claims are an HTTP call, not a rebuild. [FIPS: what OpenShift Local proves and what it cannot]({{ '/docs/fips-provable-and-deferred/' | relative_url }}) runs them.
+Both services expose self-test endpoints (`/crypto-selftest` and `/tls-selftest` in Java, a crypto self-test in Python), so on a FIPS cluster these claims are an HTTP call, not a rebuild. [FIPS: provable and deferred]({{ '/docs/fips-provable-and-deferred/' | relative_url }}) runs them.
 
 ## What each lane may touch
 

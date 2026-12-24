@@ -1,175 +1,211 @@
 ---
 title: "SBOM with Syft"
-description: "Generate an SPDX JSON software bill of materials for an image addressed by digest, and store it beside that image in the registry under a tag derived from the digest."
-duration: 30 minutes
+description: "Fetch the SPDX SBOM the pipeline stored beside the image under a tag derived from its digest, answer package questions from it without rebuilding, and confirm it describes the exact digest that was gated."
+duration: 25 minutes
 order: 7
 part: "Supply-chain integrity"
-label: "Chapter"
-kind: concept
+label: "Module"
+kind: module
 permalink: /docs/generate-the-sbom/
 ---
 
-## Learning objectives
-
-By the end of this chapter you can:
-
-- Explain why the SBOM task scans `repo@digest` from the registry instead of a local build directory.
-- Read the `clavis-syft-sbom` Task and say what each of its two steps does and why they are separate.
-- Explain how a tag derived from the image digest binds the SBOM to one exact image, and why the OpenShift registry needs that instead of an OCI referrer.
-- Identify which parts of the SBOM step are provable locally and which need a cluster registry.
-
-## Diagram
-
-{% include excalidraw.html file="java-pipeline-flow" alt="Pipeline flow from create-buildrun and await-buildrun through syft-sbom and scan-gate to emit-image, after which Tekton Chains signs the image" caption="Figure 8.1: The Java pipeline. The syft-sbom task runs straight after the build is awaited." %}
-
 ## Why this matters
 
-The build chapters produced an image. A scanner can tell you what is vulnerable in it today, but only an inventory tells you what is in it at all, and it lets you answer the next CVE question without rebuilding anything. This chapter adds that inventory as a pipeline task and stores it where the image lives, so the two cannot drift apart.
+A scanner tells you what is vulnerable in an image today. An inventory tells you what is in it at all, so when the next CVE is published you can answer "which images contain this package, at which version?" from stored documents, without rebuilding or rescanning. The pipeline's `syft-sbom` task writes that inventory for the built digest and stores it in the image's own repository, so the image and its inventory cannot drift apart.
 
-The task is `tekton/tasks/syft-sbom.yaml` in the [clavis-java repository](https://github.com/patterncatalyst/clavis-java). The later chapters on the [scan gate]({{ '/docs/scan-gate/' | relative_url }}) and [signing design]({{ '/docs/sign-with-chains/' | relative_url }}) depend on the digest-addressed handoff that this task also uses.
+{% include excalidraw.html file="sbom-tag-by-digest" alt="Repository clavis/clavis-java in the internal registry. The image manifest has digest sha256:f4443d5a. Three tags are named after that digest: sha256-f4443d5a.sbom holds the SPDX SBOM pushed by syft-sbom, .sig the signature pushed by Chains, and .att the provenance pushed by Chains. The commit tag 538e086 also points at the manifest but moves on each rebuild." caption="Figure 7.1: The SBOM, signature and provenance are found by the image digest" %}
 
-## What the task consumes
+## Learning objectives
 
-The pipeline calls `clavis-syft-sbom` right after `await-buildrun`, passing two of that task's results:
+- Reach the internal registry from your workstation through its route, trusting the cluster's ingress CA.
+- Find and fetch the SBOM for a digest with `oras`.
+- Answer package questions from the SBOM with `jq`.
+- Confirm the SBOM describes the digest the pipeline gated.
 
-```yaml
-- name: syft-sbom
-  runAfter: [await-buildrun]
-  taskRef:
-    name: clavis-syft-sbom
-  params:
-    - name: image-url
-      value: $(tasks.await-buildrun.results.BUILT_REPO)
-    - name: image-digest
-      value: $(tasks.await-buildrun.results.BUILT_SHA)
+## Before you start
+
+Finish [Run the Java pipeline]({{ '/docs/run-the-java-pipeline/' | relative_url }}); you need its successful run. You need `oras` and `jq` from [Start here]({{ '/docs/start-here/' | relative_url }}).
+
+## Step 1: Open a registry session
+
+The registry inside the cluster is reached from your workstation through its default route. Put the CA and a login in a fresh directory, so nothing is written to your global container configuration. On Linux the directory goes under `$XDG_RUNTIME_DIR`, which is memory-backed; on macOS it goes under `$TMPDIR`, on disk. Either way the `trap` removes it when the shell exits:
+
+{% raw %}
+```bash
+eval "$(crc oc-env)"
+reg=$(oc get route default-route -n openshift-image-registry -o jsonpath='{.spec.host}')
+work=$(mktemp -d "${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}/clavis.XXXXXX")
+trap 'rm -rf -- "$work"' EXIT
+oc get configmap default-ingress-cert -n openshift-config-managed \
+  -o jsonpath='{.data.ca-bundle\.crt}' > "$work/ca.pem"
+oc registry login --registry="$reg" --to="$work/config.json"
+o=(--ca-file "$work/ca.pem" --registry-config "$work/config.json")
+```
+{% endraw %}
+
+Expected output (the directory name differs):
+
+```text
+Saved credentials for default-route-openshift-image-registry.apps-crc.testing into /run/user/1000/clavis.Kq3v9xYb2F/config.json
 ```
 
-Two parameters name the image: a repository with no tag and no digest, and a `sha256:` digest. They stay separate because the next step needs to join them as `repo@digest`. A tag is mutable. If the SBOM were generated for `repo:abc123` and someone retagged that name between steps, the inventory would describe a different image than the one that gets gated and signed. Digest addressing removes that gap: the SBOM, the scan, and the signature all point at the same bytes.
+`oc registry login` stores your current `oc` token in that file. Logged in as `kubeadmin`, that is a cluster-admin token valid for about a day, not a registry-only credential, which is why it goes in a directory only you can read (`mktemp -d` creates it mode 0700) and never in `~/.docker`. `$o` passes the CA and the login to every `oras` command below, and TLS stays verified against the cluster's own ingress CA. The checkpoint removes the directory; run it even if you stop early, because the next module's session replaces this `trap`.
 
-The remaining parameter, `plain-http`, is the string `"false"` unless you are pointing at a non-TLS development registry. Tekton parameters are strings, which is why the boolean is quoted.
+## Step 2: Find the SBOM for the digest
 
-The tool images are not parameters, so a PipelineRun cannot swap them. They are UBI images built on your cluster from `clavis-gitops/tools/`. Git names them without a digest, because each cluster's build produces its own; `clavis-gitops/tools/with-tool-images.sh` writes in the digests your cluster recorded when `tekton/` is applied, and an admission policy refuses any `clavis-tools` image that is not one of them.
+Read the gated digest from the last successful run and turn it into the SBOM's tag:
 
-## How the Task works
+{% raw %}
+```bash
+digest=$(oc get pipelinerun -n clavis --sort-by=.metadata.creationTimestamp \
+  -o jsonpath='{range .items[?(@.status.conditions[0].reason=="Succeeded")]}{.status.results[?(@.name=="IMAGE_DIGEST")].value}{"\n"}{end}' | tail -1)
+tag="sha256-${digest#sha256:}.sbom"
+oras manifest fetch --pretty "${o[@]}" "$reg/clavis/clavis-java:$tag"
+```
+{% endraw %}
 
-### Two workspaces
+Expected output (digests differ):
 
-```yaml
-workspaces:
-  - name: sbom
-    description: Receives sbom.spdx.json.
-  - name: dockerconfig
-    description: Secret with registry credentials, projected so it contains config.json
-    readOnly: true
-    optional: true
+```text
+{
+  "schemaVersion": 2,
+  "mediaType": "application/vnd.oci.image.manifest.v1+json",
+  "artifactType": "application/spdx+json",
+  "config": {
+    "mediaType": "application/vnd.oci.empty.v1+json",
+    "digest": "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+    "size": 2,
+    "data": "e30="
+  },
+  "layers": [
+    {
+      "mediaType": "application/spdx+json",
+      "digest": "sha256:d390e96925c1a150e4d6d917df3cef935d6a0519f8cbc3e4b60487aaf116a022",
+      "size": 2384388,
+      "annotations": {
+        "org.opencontainers.image.title": "sbom.spdx.json"
+      }
+    }
+  ],
+  "annotations": {
+    "dev.clavis.sbom.subject": "image-registry.openshift-image-registry.svc:5000/clavis/clavis-java@sha256:f4443d5aa5651c622a33de54c87d9ced331737716998a23f05bc60d3f0b6a630",
+    "org.opencontainers.image.created": "2026-12-23T21:49:20Z"
+  }
+}
 ```
 
-The `sbom` workspace is scratch space shared by the two steps. Steps in a Task run as containers in one pod, but they do not share a filesystem unless you give them a workspace, so the file Syft writes is only visible to `oras` because both mount `sbom`.
+The SBOM is an OCI artifact of type `application/spdx+json` with one layer, the document itself, and an annotation naming the image it describes. OCI registries can link an artifact to an image through a `subject` field and the referrers API, but the OpenShift registry does not serve that API. The task follows cosign's convention instead and names the tag after the digest: `sha256-<hex>.sbom`. Anyone who knows the digest can find the SBOM.
 
-The `dockerconfig` workspace carries registry credentials. It is `readOnly` because nothing here writes to it, and `optional` because a public registry needs none. The run-time wiring projects a `.dockerconfigjson` Secret so that it appears as `config.json`, which is the file name the registry client libraries look for.
+## Step 3: Pull the SBOM and read its header
 
-### Step one: generate
-
-```yaml
-- name: syft
-  image: image-registry.openshift-image-registry.svc:5000/clavis-tools/syft
-  env:
-    - name: DOCKER_CONFIG
-      value: $(workspaces.dockerconfig.path)
-  command: ["/usr/local/bin/syft"]
-  args:
-    - "registry:$(params.image-url)@$(params.image-digest)"
-    - "--output"
-    - "spdx-json=$(workspaces.sbom.path)/sbom.spdx.json"
+```bash
+oras pull "${o[@]}" -o "$work/sbom" "$reg/clavis/clavis-java:$tag"
+f="$work/sbom/sbom.spdx.json"
+jq -r '.spdxVersion, .creationInfo.creators[], (.packages | length)' "$f"
 ```
 
-The `registry:` prefix tells Syft to pull the image's manifest and layers from the registry and catalog them there. It does not need a container runtime socket or a local copy, which matters because a pipeline pod has neither. `DOCKER_CONFIG` points at the directory holding `config.json`, which is how Syft authenticates to a private registry.
+Expected output:
 
-The output format is `spdx-json`. SPDX is an ISO-standard inventory format and JSON is the form most downstream tooling reads. The `format=path` syntax writes the document straight into the shared workspace, so the next step can pick it up by name.
-
-Syft reads package databases and language manifests inside the image layers. For this image that means the UBI RPM database plus the Maven artifacts in the Quarkus fast-jar layout. It reports what it can identify. An SBOM generated this way is an observation of the image rather than a build-time declaration, so a dependency copied in as an unlabeled blob can be missed.
-
-### Step two: push beside the image
-
-```yaml
-- name: attach
-  image: image-registry.openshift-image-registry.svc:5000/clavis-tools/oras
-  env:
-    - name: DOCKER_CONFIG
-      value: $(workspaces.dockerconfig.path)
-    - name: REPO
-      value: $(params.image-url)
-    - name: DIGEST
-      value: $(params.image-digest)
-    - name: PLAIN_HTTP
-      value: $(params.plain-http)
-  workingDir: $(workspaces.sbom.path)
-  script: |
-    #!/bin/sh
-    set -eu
-    case "$DIGEST" in                                              #A
-      sha256:*) hex=${DIGEST#sha256:} ;;
-      *) echo "unexpected digest: $DIGEST" >&2; exit 1 ;;
-    esac
-    ...                                                            #B
-    oras push --plain-http="$PLAIN_HTTP" --artifact-type application/spdx+json \
-      --annotation "dev.clavis.sbom.subject=$REPO@$DIGEST" \
-      "$REPO:sha256-$hex.sbom" sbom.spdx.json:application/spdx+json   #C
+```text
+Downloading d390e96925c1 sbom.spdx.json
+Downloaded  d390e96925c1 sbom.spdx.json
+Pulled [registry] default-route-openshift-image-registry.apps-crc.testing/clavis/clavis-java:sha256-f4443d5aa5651c622a33de54c87d9ced331737716998a23f05bc60d3f0b6a630.sbom
+Digest: sha256:a1be479c6bff9a7344b5705054a32a813635e79b1ad0ef75e895465d1bfdc444
+SPDX-2.3
+Organization: Anchore, Inc
+Tool: syft-1.58.0
+300
 ```
 
-- **#A** The digest arrives as an environment variable, never spliced into the script, and is checked to be `sha256:` followed by 64 hex characters before it becomes part of a tag.
-- **#B** The elided lines reject any other character or length.
-- **#C** The SBOM is pushed to the image's own repository under the tag `sha256-<hex>.sbom`.
+An SPDX 2.3 document written by Syft 1.58.0, listing 300 packages. Syft scanned the image from the registry by digest, read the RPM database of the UBI base and the Java archives of the Quarkus application, and wrote what it found.
 
-The tag is the link. `sha256-<hex>` is the image digest with the colon replaced, which is the convention cosign uses for its `.sig` and `.att` tags, so the signature, the attestation and the SBOM for one image sit side by side under predictable names. The image itself is not modified, so its digest does not change: storing an SBOM cannot invalidate anything already computed over the image. The `dev.clavis.sbom.subject` annotation records the full `repo@digest` inside the SBOM's manifest as well. It is a project key rather than `org.opencontainers.image.ref.name`, which names a tag inside an index, not the image an artifact describes.
+## Step 4: Answer package questions
 
-The OCI 1.1 way to link the two is a referrer, a manifest whose `subject` field points at the image, which `oras attach` creates. The OpenShift image registry has no referrers API, so `oras attach` falls back to a tag index that lists the referrers, and the registry rejects that index: every manifest it stores is recorded in an image stream, and an image stream requires a platform on each index entry. A plain manifest under a digest-derived tag is stored like any other image. On a registry with referrer support, `oras attach` is the tidier choice.
+Count the packages by type, then look up three by name:
 
-`--artifact-type application/spdx+json` labels the artifact so tools can tell an SBOM from a signature or an attestation. The final argument, `sbom.spdx.json:application/spdx+json`, is the file and its media type. `workingDir` is set to the workspace so that relative file name resolves.
+{% raw %}
+```bash
+jq -r '[.packages[].externalRefs[]? | select(.referenceType=="purl") | .referenceLocator
+        | capture("^pkg:(?<t>[a-z]+)/").t] | group_by(.) | map("\(.[0]) \(length)") | .[]' "$f"
+jq -r '.packages[] | select(.name=="openssl-libs" or .name=="quarkus-core" or .name=="log4j-core")
+       | [.name, .versionInfo] | @tsv' "$f"
+```
+{% endraw %}
 
-Why two steps instead of one container that does both? Syft and oras are separate upstream tools with their own images, each pinned by digest. Keeping them as steps means a version bump to one does not touch the other, and a failure points at one tool.
+Expected output:
 
-## The Python lane's variant
-
-[clavis-python](https://github.com/patterncatalyst/clavis-python) has its own `tekton/task-syft-sbom.yaml`, named `syft-sbom`, with the same position in the pipeline and the same `registry:repo@digest` source. It differs in three ways:
-
-```yaml
-args:
-  - scan
-  - registry:$(params.image-url)@$(params.image-digest)
-  - -o
-  - cyclonedx-json=$(workspaces.sbom.path)/sbom.cdx.json
+```text
+maven 180
+oci 1
+rpm 119
+openssl-libs	1:3.5.10-1.el10_3
+quarkus-core	3.40.2.1
 ```
 
-- The format is CycloneDX JSON, not SPDX. The task description gives the reason: the Python `dist-info` metadata Syft reads is what the scanner matches against later.
-- There is no push step and no `oras`. The document lands in the `sbom` workspace as `sbom.cdx.json`, and nothing in the task pushes it to the registry.
-- The Syft image is pinned by digest inline, and `SYFT_CHECK_FOR_APP_UPDATE` is set to `"false"` so the tool makes no outbound version check on a network that has no outbound access.
+Each package carries a package URL (purl): 119 RPMs from the base image, 180 Maven artifacts from the application, and one entry for the image itself. The second query asked for three names and got two: Syft found no `log4j-core`. That is a strong first answer to a Log4j advisory, and it came from a stored file without rebuilding anything. It is not proof of absence: Syft can miss a library copied into another jar under a different package name, and the SBOM is only as trustworthy as push access to the repository, so confirm a finding that matters with `roxctl image scan` ([The scan gate]({{ '/docs/scan-gate/' | relative_url }}) uses it).
 
-So in the Java lane the SBOM is stored in the registry beside the image, and in the Python lane it is a workspace file only. Neither task emits the SBOM as a Tekton result or signs it. Signing is a later pipeline stage, and the chapter on signing design covers what it covers.
+## Step 5: See what else is named by the digest
 
-## Fragile bits
+```bash
+oras repo tags "${o[@]}" "$reg/clavis/clavis-java" | grep "${digest#sha256:}"
+```
 
-- The image must already be pushed and readable. The task runs after `await-buildrun`, so it is.
-- The tag convention is a naming agreement, not a registry relationship: nothing stops someone with push access from overwriting `sha256-<hex>.sbom`. The SBOM is trustworthy only while push access to the repository is.
-- A failed push fails the pipeline, and so nothing downstream runs. An SBOM that was generated but never stored is treated as a failure.
-- The SBOM is not signed by this task. Signing happens later in the pipeline and is covered in the signing chapter.
+Expected output:
 
-## Run it
+```text
+sha256-f4443d5aa5651c622a33de54c87d9ced331737716998a23f05bc60d3f0b6a630.att
+sha256-f4443d5aa5651c622a33de54c87d9ced331737716998a23f05bc60d3f0b6a630.sbom
+sha256-f4443d5aa5651c622a33de54c87d9ced331737716998a23f05bc60d3f0b6a630.sig
+```
 
-The task is applied with the rest of `tekton/` (`../clavis-gitops/tools/with-tool-images.sh tekton/ | oc apply -f -`) and runs as part of the PipelineRun. After a successful run the repository has a `sha256-<hex>.sbom` tag beside the image; `oras pull <repo>:sha256-<hex>.sbom` fetches the document. Feed it to any SPDX-aware tool to answer "does this image contain package X?".
+Three artifacts hang off the one digest: the SBOM from `syft-sbom`, and the signature (`.sig`) and provenance attestation (`.att`) that Tekton Chains pushed after the run. [Sign with Tekton Chains]({{ '/docs/sign-with-chains/' | relative_url }}) verifies those two. The registry does not link the tag to the image; it is only a name. Anyone with push access to the repository could overwrite `sha256-<hex>.sbom`, so the SBOM is only as trustworthy as push access to `clavis/clavis-java`.
 
-## What you learned
+## Try it: build the same commit twice
 
-- The SBOM is generated from the registry by digest, so it describes exactly the bytes that are later gated and signed.
-- The SBOM is stored under a tag derived from the image digest, which links it to the image without changing the image's digest and works on a registry without the referrers API.
-- Two steps, two pinned tool images, one shared workspace.
+Run [Run the Java pipeline]({{ '/docs/run-the-java-pipeline/' | relative_url }}) step 3 again on the same commit. When it finishes, fetch the new SBOM and compare the two package lists:
 
-The next chapter adds the gate that decides whether this image is allowed to continue.
+{% raw %}
+```bash
+digests=$(oc get pipelinerun -n clavis --sort-by=.metadata.creationTimestamp \
+  -o jsonpath='{range .items[?(@.status.conditions[0].reason=="Succeeded")]}{.status.results[?(@.name=="IMAGE_DIGEST")].value}{"\n"}{end}' | tail -2)
+echo "$digests"
+printf '%s\n' "$digests" | while read -r d; do
+  oras pull "${o[@]}" -o "$work/${d#sha256:}" "$reg/clavis/clavis-java:sha256-${d#sha256:}.sbom" >/dev/null
+done
+set -- $(printf '%s\n' "$digests" | sed 's/^sha256://')
+q='[.packages[] | select(.primaryPackagePurpose != "CONTAINER") | "\(.name) \(.versionInfo)"] | sort | .[]'
+diff <(jq -r "$q" "$work/$1/sbom.spdx.json") <(jq -r "$q" "$work/$2/sbom.spdx.json") && echo "same packages"
+```
+{% endraw %}
+
+Expected output (digests differ):
+
+```text
+sha256:9657d268529bbd414b65745e1bdcbbdcacdca6500b732883041fff48a7e31ee6
+sha256:f4443d5aa5651c622a33de54c87d9ced331737716998a23f05bc60d3f0b6a630
+same packages
+```
+
+The two builds hold the same packages at the same versions and still have different digests, because the build is not bit-for-bit reproducible. (If Red Hat ships errata between the two runs, the `microdnf upgrade` in the Containerfile also changes package versions, and `diff` lists them.) That is why the SBOM, the scan and the signature are each tied to a digest and never to the commit or a tag: the commit tag in Figure 7.1 now points at the newer build.
+
+## Checkpoint
+
+The SBOM's entry for the image carries the gated digest:
+
+{% raw %}
+```bash
+jq -r '.packages[] | select(.primaryPackagePurpose=="CONTAINER") | .versionInfo' "$f"
+echo "$digest"
+rm -rf -- "$work"
+```
+{% endraw %}
+
+Expected output: the same `sha256:` digest twice. The last command removes the CA, the registry login and the downloaded SBOMs; if you close the shell first, the `trap` does it. Next, [The scan gate]({{ '/docs/scan-gate/' | relative_url }}) decides whether an image with these packages may continue.
 
 ## For deeper coverage
 
-- The SPDX specification, published by the Linux Foundation, for the document model behind `spdx-json`.
-- The OCI Image and Distribution specifications, for the `subject` field and the referrers API.
-- Anchore's Syft documentation for supported sources and cataloguers.
-- The ORAS project documentation for `push`, `attach`, and `pull`.
-- The Sigstore cosign documentation, for the `sha256-<digest>.sig` tag convention.
+- The SPDX 2.3 specification (spdx.dev), for the document model behind `spdx-json`.
+- The OCI Image and Distribution specifications, for artifact manifests, the `subject` field and the referrers API.
+- The Syft documentation (github.com/anchore/syft), for supported sources and catalogers.
+- The ORAS documentation (oras.land), for `push`, `pull` and `manifest fetch`.
+- The package URL specification (github.com/package-url/purl-spec).

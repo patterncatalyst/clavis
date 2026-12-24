@@ -69,7 +69,7 @@ cover them.
 
 ## Why the signing swap matters most
 
-[Signing design]({{ '/docs/sign-with-chains/' | relative_url }}) explains why clavis
+[Sign with Tekton Chains]({{ '/docs/sign-with-chains/' | relative_url }}) explains why clavis
 uses key-based signing: keyless signing needs a public transparency log and an
 identity provider, and an air-gapped cluster reaches neither. The cost is key
 custody. Someone holds the private key, rotates it, and proves it never left the
@@ -134,7 +134,7 @@ Swap one component per step, and keep the pipeline's shape:
    evaluate them on the merge check as well as in the pipeline.
 5. **Inventory.** Add Trusted Profile Analyzer once SBOMs flow reliably.
 
-Each step is reversible, and the emit-after-gate rule from signing design holds
+Each step is reversible, and the emit-after-gate rule from Sign with Tekton Chains holds
 across all of them: only a passed image is announced for signing.
 
 ## What you learned

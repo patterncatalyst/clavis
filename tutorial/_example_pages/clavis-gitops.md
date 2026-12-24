@@ -35,13 +35,13 @@ https://github.com/patterncatalyst/clavis-gitops
 These chapters ship as each delivery phase is run on the cluster:
 
 - [Bootstrap the platform]({{ '/docs/bootstrap-the-platform/' | relative_url }})
-- [Signing design]({{ '/docs/sign-with-chains/' | relative_url }})
+- [Sign with Tekton Chains]({{ '/docs/sign-with-chains/' | relative_url }})
 - [Enforce signed-only admission]({{ '/docs/signed-only-admission/' | relative_url }})
 - [Deliver with Argo CD and Rollouts]({{ '/docs/deliver-with-argo/' | relative_url }})
 - [Observe and close the loop]({{ '/docs/observe-and-close/' | relative_url }})
 - [Walkthrough demo]({{ '/demos/' | relative_url }})
 
 The build chapters that come first are complete, and the signing design in
-[Signing design]({{ '/docs/sign-with-chains/' | relative_url }}) describes what the delivery layer will enforce.
+[Sign with Tekton Chains]({{ '/docs/sign-with-chains/' | relative_url }}) describes what the delivery layer will enforce.
 
 Back to [all examples]({{ '/examples/' | relative_url }}).

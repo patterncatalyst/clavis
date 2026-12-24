@@ -102,7 +102,7 @@ E. Concept trims 15-19, Demos fold-in, then the deck.
 | Slice | State |
 |---|---|
 | A | done, merged |
-| B | in progress: live run on CRC 4.22.14 complete (2026-12-23, captures 00-25); module 3 written from it (diagram platform-bootstrap-order); modules 6-10 next |
+| B | modules 3, 6-10 written from live runs on CRC 4.22.14 (2026-12-23, captures 00-43); new diagrams platform-bootstrap-order, sbom-tag-by-digest, scan-gate-decision, chains-sign-verify, admission-paths; modules 6 and 9 retitled (Run the Java pipeline, Sign with Tekton Chains) |
 | C | not started |
 | D | not started |
 | E | not started |

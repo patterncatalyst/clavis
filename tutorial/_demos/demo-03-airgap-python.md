@@ -41,6 +41,6 @@ CRC-provable. The transfer is simulated on one node, so the physical media step 
 
 ## Reference
 
-- [The FastAPI service and air-gap-safe crypto]({{ '/docs/fastapi-and-openssl/' | relative_url }})
+- [Build the FastAPI image]({{ '/docs/fastapi-and-openssl/' | relative_url }})
 - [Building with no network]({{ '/docs/transfer-gate-and-offline-build/' | relative_url }})
 - [Demo script](https://github.com/{{ site.github_username }}/{{ site.github_repo }}/tree/main/demo)
