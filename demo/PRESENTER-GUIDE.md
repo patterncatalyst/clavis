@@ -3,12 +3,12 @@
 
 **Abstract:** A CVE lands in a base image, and in a regulated shop the fix has to cross a connected build lane, an air gap, a scan gate, signing, admission, and a canary rollout before anyone can say it is done. This talk walks the loop with key-based signing and a scanner that confirms the fixed digest is the one running, then closes with a live run of the whole loop on OpenShift Local.
 
-**Talk length:** 55 minutes core (about 30 minutes of concepts, 20 minutes of live demo, 5 minutes of close and Q&A buffer). Fits a 45 minute slot by cutting the demo to the highlighted steps (see "45-minute cut").
-**Slide count:** not final. The deck is built next with `lgtm-presentation`, so this guide references slide **sections** by name. Every slide range below is a placeholder that the deck build will finalize.
+**Talk length:** 55 minutes core (about 28 minutes of concepts, 19 minutes of live demo, 8 minutes of field, short Lightwell, products and close, plus 5 minutes of Q&A buffer). Fits a 45 minute slot by cutting the demo to the highlighted steps (see "45-minute cut"), and a 75 minute slot with the full Lightwell section.
+**Slide count:** 51 slides in `presentation/clavis-r01.0.pptx`; slide numbers below match that deck.
 **Demo count:** 1 walkthrough demo, 6 steps, run at the end of the talk.
 **Repo:** github.com/patterncatalyst/clavis
 
-> **Status note:** nothing in this guide has been run live end to end yet, so every timing here is an estimate. The first real run will finalize the timings, the slide ranges, and the wait-time filler in each step.
+> **Status note:** nothing in this guide has been run live end to end yet, so every timing here is an estimate. The first real run will finalize the timings and the wait-time filler in each step.
 
 ---
 
@@ -65,44 +65,53 @@ Do not show a green check for either one. The script labels them needs-FIPS-clus
 - "Why emit the image only after the gate?" → Tekton Chains signs what the pipeline emits. If the image is emitted before the scan gate, an ungated digest gets signed and the signature looks like approval. Emitting only after the gate means every digest this pipeline signs has already passed. Chains signs an image named by any run on the cluster, though, so verification also checks the signed provenance, which names the pipeline and shows the gate succeeded.
 - "Why re-scan the running digest instead of trusting the build scan?" → The build scan is a point in time. The loop is closed when the scanner looks at the digest that is actually running and confirms the finding is gone, using the same database the gate used.
 - "Does this replace our existing pipeline?" → It is a reference for the pattern. Hummingbird images and the productized Red Hat path are covered in the Field section; point to them instead of promising a drop-in.
+- "Do we need Lightwell for this to work?" → No. When upstream ships a fix on a line you can take, Renovate and the plain loop are enough. Lightwell covers the case where the only upstream fix is on a line you cannot move to, and the remediated build goes through the same gates.
 - "What if the cluster is too small to hold it all?" → The demo runs phase by phase so a single node never holds every component at once. Say which phase you are in.
 
 ---
 
 ## Talk Structure: 55-Minute Core
 
-The concept sections follow the tutorial's arc. The live demo is the closing act and runs the six steps in order. Slide ranges are placeholders until the deck is built.
+The concept sections follow the tutorial's arc. The live demo is the closing act and runs the six steps in order. The Lightwell section runs short in the core talk; the full section is the 75-minute version below.
 
 ```
-Slides 1-3:    Opening + the remediation loop         (5 min)   Part: Orientation
-Slides 4-6:    Foundations: versions and pins          (3 min)   Part: Foundations
-Slides 7-11:   The connected Java lane                 (6 min)   Part: Java lane
-Slides 12-16:  The air-gapped Python lane              (6 min)   Part: Python lane
-Slides 17-21:  Supply-chain integrity and signing      (6 min)   Part: Integrity
-Slides 22-25:  Delivery on the cluster                 (4 min)   Part: Delivery
-Slide 26:      Demo setup: the six steps and labels    (1 min)
+Slides 1-5:    Opening, agenda, the remediation loop    (5 min)   Part: Orientation
+Slides 6-7:    Foundations: versions and pins          (3 min)   Part: Foundations
+Slides 8-10:   The connected Java lane                 (5 min)   Part: Java lane
+Slides 11-12:  The air-gapped Python lane              (5 min)   Part: Python lane
+Slides 13-16:  Supply-chain integrity and signing      (6 min)   Part: Integrity
+Slides 17-18:  Delivery on the cluster                 (3 min)   Part: Delivery
+Slides 19-20:  Demo setup: the six steps and labels    (1 min)
 ────────────────────────────────────────────────────────────────
-Concept subtotal: 31 min
+Concept subtotal: 28 min
 
 LIVE WALKTHROUGH DEMO (closing act)                    (19 min)
-  Step 01  Bring up the cluster                        (2 min)   follows: Orientation + Foundations
-  Step 02  Build and sign, Java lane                   (4 min)   follows: connected Java lane
-  Step 03  Air-gap transfer and Python build           (4 min)   follows: air-gapped Python lane
-  Step 04  Scan and admission gate                     (3 min)   follows: Supply-chain integrity
-  Step 05  Deliver and canary rollout                  (3 min)   follows: Delivery on the cluster
-  Step 06  Observe and close the loop                  (3 min)   follows: Delivery (observability) + Integrity (FIPS split)
+  Step 01  Bring up the cluster          slide 21      (2 min)
+  Step 02  Build and sign, Java lane     slide 22      (4 min)
+  Step 03  Air-gap transfer and Python   slide 23      (4 min)
+  Step 04  Scan and admission gate       slide 24      (3 min)
+  Step 05  Deliver and canary rollout    slide 25      (3 min)
+  Step 06  Observe and close the loop    slide 26      (3 min)
 ────────────────────────────────────────────────────────────────
-Slides 27-29:  Where it applies + productized paths    (2 min)   Part: In the field
-Slides 30-31:  Key takeaways + QR + Q&A                (3 min)
+Slides 27-30:  Where it applies, RHTAP and Konflux, AI (2 min)   Part: In the field
+Slides 31-34, 48: Lightwell, short form                (3 min)   Part: Lightwell
+Slide 49:      Red Hat products behind each stage      (1 min)
+Slides 50-51:  Key takeaways + QR + Q&A                (2 min)
 Buffer + Q&A: 5 min
 Total: 60 min slot, 55 min of content
 ```
+
+In the short form, skip slides 35-47 and say the full design is in the Lightwell appendix of the tutorial site.
+
+### 75-minute version
+
+Run the full Lightwell section, slides 31-48 (about 15 minutes), after the field section. Everything else stays as in the core talk.
 
 Timings assume the long-running waits (operator installs, image builds) are either pre-warmed or narrated over. The first real run decides which waits need filler.
 
 ### 45-minute cut
 
-Cut the concept sections to about 22 minutes (merge Foundations into the opening, shorten the Java and Python lane sections to one slide each), and run steps 02, 04, 05, and 06 live. Run steps 01 and 03 as `./run-all.sh --explain` output on screen, since cluster bring-up and the transfer are the least visual.
+Cut the concept sections to about 22 minutes (merge Foundations into the opening, shorten the Java and Python lane sections to one slide each), and run steps 02, 04, 05, and 06 live. Run steps 01 and 03 as `./run-all.sh --explain` output on screen, since cluster bring-up and the transfer are the least visual. Skip the Lightwell section (slides 31-48) and keep slides 49-51.
 
 ---
 
@@ -140,7 +149,7 @@ Argo CD syncing by digest, admission policy checking the signer and the CVE stat
 
 Run from `demo/` in Terminal 1. Each step prints what it is about to do and its CRC-provable or needs-FIPS-cluster label. Read the label aloud; it is part of the point of the demo. `./run-all.sh` can drive all six steps, or run one at a time with the per-step scripts so a single node is never asked to hold everything at once.
 
-### Slide 26 (placeholder): Demo setup
+### Slide 20: Demo setup
 
 Show the six-step table and the two deferred confirmations before leaving the slides. Tell the audience: "Six steps, one cluster. Everything is real except the physical air gap, and two FIPS checks I will name when we get there."
 
@@ -188,13 +197,25 @@ Show traces and metrics from both services reaching Grafana. Then re-scan the ru
 
 ## Closing
 
-### Slides 27-29 (placeholder): Where it applies + productized paths
+### Slides 27-30: Where it applies, the productized path, AI-assisted remediation
 
 Two minutes. Where the pattern fits in regulated shops, how Hummingbird images fit, and the productized Red Hat path. Keep it to what the tutorial's field chapters say.
 
-### Slides 30-31 (placeholder): Key takeaways + QR + Q&A
+### Slides 31-48: Lightwell remediated dependencies
 
-Takeaways to restate in plain terms: the loop is closed only when the running digest is re-scanned; key-based signing is what makes the air gap workable; emit-after-gate keeps every signature meaningful; and the line between what CRC proves and what a FIPS cluster proves is stated, not blurred. Leave the clavis repo tab up for the QR.
+Assume nobody in the room has used Lightwell. Start from the problem: a CVE whose fix exists only on a release line the team cannot move to. Lightwell supplies a security-only backport on the line they run, with an `.rhlw` version suffix, SLSA provenance and an advisory. Everything after the pin is the clavis pipeline they have already seen.
+
+- Short form (core talk): slide 32 for what Lightwell is, slides 33-34 for the one decision it changes, slide 48 for when to use which.
+- Full form (75 minutes): add the repositories and credentials (35-36), finding the candidate (37), the pin in each lane (38-41), provenance (42), retest and redeploy (43-44), keeping the pin current (45), the two signatures (46) and the implementation checklist (47).
+- Tell the audience that this section is a design. It follows the Red Hat Lightwell Network documentation and has not been run against the Lightwell repositories in clavis.
+
+### Slide 49: Red Hat products behind each stage
+
+One minute. Three products run in clavis today: OpenShift Pipelines, Red Hat Advanced Cluster Security and OpenShift GitOps, on Universal Base Images and the Red Hat build of OpenJDK. Shipwright and Argo Rollouts run as upstream projects. The rest of the table is where each stage goes for vendor support: the Red Hat build of Quarkus, Builds for Red Hat OpenShift, Trusted Artifact Signer, Trusted Profile Analyzer, the Konflux-based pipeline offering that grew out of RHTAP (confirm its current product name before you present), and Lightwell for remediated dependencies.
+
+### Slides 50-51: Key takeaways + QR + Q&A
+
+Takeaways to restate in plain terms: the loop is closed only when the running digest is re-scanned; key-based signing is what makes the air gap workable; emit-after-gate keeps every signature meaningful; and the line between what CRC proves and what a FIPS cluster proves is stated outright. Leave the clavis repo tab up for the QR.
 
 ---
 

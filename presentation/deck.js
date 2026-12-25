@@ -59,9 +59,9 @@ function divider(code, title, subtitle, notes) {   // section divider slide
     "Delivery on the cluster",
     "The walkthrough demo",
     "In the field and productized paths",
-    "Lightwell remediated dependencies",
+    "Lightwell, and the Red Hat products",
   ], { fontSize: 20 });
-  addNotes(s, "Nine parts, in the order a fixed image travels. Orientation sets up the loop and the four repositories. Foundations covers the pinned versions that make every later step repeatable. The two lane sections cover the connected Java build and the air-gapped Python build. Integrity covers the SBOM, the scan gate, signing, and the line between what a CRC node can prove and what needs a FIPS cluster. Delivery covers admission, GitOps, and the canary. Then we run the walkthrough, finish with where the pattern applies in the field, and close with Lightwell remediated dependencies for fixes that exist only on a line you cannot take. Roughly thirty minutes of concepts, twenty on the walkthrough, and a short close.");
+  addNotes(s, "Nine parts, in the order a fixed image travels. Orientation sets up the loop and the four repositories. Foundations covers the pinned versions that make every later step repeatable. The two lane sections cover the connected Java build and the air-gapped Python build. Integrity covers the SBOM, the scan gate, signing, and the line between what a CRC node can prove and what needs a FIPS cluster. Delivery covers admission, GitOps, and the canary. Then we run the walkthrough, finish with where the pattern applies in the field, then cover Lightwell remediated dependencies for fixes that exist only on a line you cannot take, and close with the Red Hat products behind each stage. Roughly thirty minutes of concepts, twenty on the walkthrough, and a short close.");
 }
 
 divider("01", "Orientation", "The remediation loop, the four repos, and what runs where.",
@@ -316,7 +316,7 @@ divider("09", "Lightwell remediated dependencies", "When the fix exists only on 
   const s = S();
   addDiagramSlide(s, "LIGHTWELL · WHERE IT FITS", "Lightwell supplies the input; clavis decides", "lightwell-fit",
     "The remediated build enters through an internal repository; the scan gate is the step to watch.");
-  addNotes(s, "Left side: Lightwell backports the fix onto your line and publishes the remediated build with its advisory. Right side: clavis pulls it through a repository into the lane build, then runs the scan gate, Chains signing and admission exactly as before. The amber arrow is the open question. RHACS matches components against its own vulnerability data, and Red Hat's Lightwell workshop says policy evaluation is separate and that loading an advisory does not guarantee ACS recognizes it, so treat that as unconfirmed. So a scanner that keys the CVE on the upstream line can still flag the remediated build. We come back to that on the retest slide.");
+  addNotes(s, "Left side: Lightwell backports the fix onto your line and publishes the remediated build with its advisory. Right side: clavis pulls it through a repository into the lane build, then runs the scan gate, Chains signing and admission exactly as before. The amber arrow is the open question. RHACS matches components against its own vulnerability data, and nothing guarantees it recognizes the Lightwell advisory, so treat that as unconfirmed until you test it on your deployment. So a scanner that keys the CVE on the upstream line can still flag the remediated build. We come back to that on the retest slide.");
 }
 
 {
@@ -467,25 +467,21 @@ divider("09", "Lightwell remediated dependencies", "When the fix exists only on 
 
 {
   const s = S();
-  addDiagramSlide(s, "LIGHTWELL · BEYOND THE WORKSHOP", "Where clavis goes further", "lightwell-beyond-workshop",
-    "The workshop proves the chain on one connected cluster; clavis carries it to a FIPS cluster and an air gap.");
-  addNotes(s, "You do not need the Lightwell workshop for anything in this section, but people who have run it will ask how clavis compares. The middle column is common ground: pinned dependencies, an SBOM per image, a signed image by digest, Renovate configuration and Argo CD; in clavis, Renovate is configured but not running yet. The left column is what the workshop shows and clavis leaves out: keyless signing, a Conforma check, Trusted Profile Analyzer evidence, a verified base-image mirror and a hermetic Java build. The right column is what clavis adds. The Python lane builds on the high side with no network, after curation on the low side; the transfer gate is designed and ships as a stub today. The build follows FIPS constraints, and the site separates what OpenShift Local proves from what needs a FIPS cluster. roxctl image check stops a failing image before it is signed. Both projects check signatures at admission; clavis does it with RHACS against its key-based signer and guards the break-glass annotation with a ValidatingAdmissionPolicy. The scanner database loads without a network, and the design closes a finding only when the running digest is re-scanned clean; that post-delivery step is still being built.");
-}
-
-{
-  const s = S();
-  addContentTitle(s, "LIGHTWELL · BEYOND THE WORKSHOP", "How the two differ");
+  addContentTitle(s, "CLOSING · RED HAT PRODUCTS", "What clavis used, and where it leads");
   addStatusTable(s, [
-    { code: "Goal", name: "Teach the Red Hat supply-chain products", purpose: "Reference loop for FIPS and air-gapped clusters" },
-    { code: "Apps", name: "One Java application", purpose: "Java lane plus an air-gapped Python lane" },
-    { code: "Network", name: "Connected cluster", purpose: "Connected low side, disconnected high side" },
-    { code: "Signing", name: "Keyless by default, key-based shown", purpose: "Key-based only, transparency log off" },
-    { code: "Policy", name: "Conforma; signature checked at admission", purpose: "RHACS scan gate; RHACS signer check at admission" },
-    { code: "Evidence", name: "Trusted Profile Analyzer, OSV, OpenVEX", purpose: "SBOM and signatures as referrer tags" },
-    { code: "Deps", name: "In-cluster Nexus proxy", purpose: "Direct repositories; curated Python mirror" },
-  ], { colW: [1.8, 4.9, 5.39] });
-  addCaption(s, "Middle column: the Lightwell workshop. Right column: clavis.");
-  addNotes(s, "Read across a few rows rather than all of them. The workshop teaches the Red Hat products on a connected cluster with one Java application. clavis is a reference loop for clusters that are FIPS and air-gapped, so it has a second, disconnected lane. It signs with a key and the transparency log off because there is no certificate authority or log to reach on the high side, and it uses RHACS in two places: the scan gate in the pipeline and the signer check at admission, where the workshop also verifies signatures. Evidence stays in the registry as referrer tags next to the image. Where you need keyless signing, Conforma, Trusted Profile Analyzer with VEX, or a verified base-image mirror, the workshop and the productized path cover them.");
+    { code: "Pipelines", name: "Red Hat OpenShift Pipelines", purpose: "In use: Tekton pipelines and Chains key-based signing" },
+    { code: "Security", name: "Red Hat Advanced Cluster Security", purpose: "In use: scan gate, offline vulnerability data, signer at admission" },
+    { code: "Delivery", name: "Red Hat OpenShift GitOps", purpose: "Installed; Argo CD delivers by digest in demo step 05" },
+    { code: "Images", name: "Red Hat Universal Base Images", purpose: "In use: every image is UBI-based; Hummingbird is the smaller option" },
+    { code: "Runtimes", name: "Red Hat build of OpenJDK and of Quarkus", purpose: "OpenJDK in use; the Quarkus product BOM is the swap" },
+    { code: "Builds", name: "Builds for Red Hat OpenShift", purpose: "Supported home for the Shipwright builds both lanes run" },
+    { code: "Signing", name: "Red Hat Trusted Artifact Signer", purpose: "Keyless signing where the target is connected" },
+    { code: "Evidence", name: "Red Hat Trusted Profile Analyzer", purpose: "SBOM and VEX storage and analysis" },
+    { code: "Platform", name: "Konflux (RHTAP lineage)", purpose: "Build, scan and sign as a managed flow" },
+    { code: "Fixes", name: "Red Hat Lightwell", purpose: "Remediated dependencies on the release line you run" },
+  ], { colW: [1.75, 4.45, 5.89], h: 4.6 });
+  addCaption(s, "The loop stays the same; each stage has a supported Red Hat product behind it.");
+  addNotes(s, "Close the technical part by naming the products. Three of them run in clavis today: OpenShift Pipelines provides Tekton and Chains, Red Hat Advanced Cluster Security provides the scan gate, the offline vulnerability database and the signer check at admission, and OpenShift GitOps provides Argo CD, which delivers by digest in demo step 05. Shipwright and Argo Rollouts run as upstream projects today. Every image starts from the Universal Base Images, and the Java lane runs on the Red Hat build of OpenJDK; Hummingbird images are the option for a smaller runtime. The rest are where each piece goes when you want vendor support. The Red Hat build of Quarkus BOM replaces the community one, Builds for Red Hat OpenShift is the supported home for Shipwright, Trusted Artifact Signer covers keyless signing on connected clusters, Trusted Profile Analyzer stores and analyses SBOMs and VEX, and the Konflux-based pipeline offering, which grew out of RHTAP, packages build, scan and sign as a managed flow; confirm its current product name before you present. Lightwell supplies the fix when upstream has none on your line.");
 }
 
 {

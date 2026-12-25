@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Check the workstation and cluster for the clavis workshop.
+# Check the workstation and cluster for the clavis walkthrough demo.
 # Prints one line per tool (OK with its version, or MISSING), then the
 # OpenShift Local settings and cluster state. Exits 1 when anything required
 # is missing. Reads nothing secret and changes nothing.

@@ -17,7 +17,7 @@ tutorial's arc and the talk structure in `../demo/PRESENTER-GUIDE.md`.
 | `deck-helpers.js` | House helper library (fonts, color, slide helpers). |
 | `assets/` | Cover and divider panels, Red Hat logos. |
 | `png/` | Diagram PNGs, converted from the tutorial's paired SVGs. |
-| `clavis-r01.0.pptx` | The built deck (52 slides). |
+| `clavis-r01.0.pptx` | The built deck (51 slides). |
 
 ## Build
 
@@ -34,9 +34,10 @@ diagrams change.
 
 ## Status
 
-Built (r01.0), 52 slides with speaker notes on every slide. The Lightwell
+Built (r01.0), 51 slides with speaker notes on every slide. The Lightwell
 section presents the integration design from the tutorial's appendix; it has
-not been run against the Lightwell repositories. The walkthrough demo
+not been run against the Lightwell repositories. A closing slide maps each
+stage to the Red Hat product behind it. The walkthrough demo
 has not been run live end to end yet, so the deck frames the walkthrough
-as the run to perform, not as measured results. Timings in the presenter guide
+as the run to perform; it quotes no measured results. Timings in the presenter guide
 are estimates until the first live run.
