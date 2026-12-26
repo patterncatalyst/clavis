@@ -550,7 +550,7 @@ that covers the same ground and what differs.
 | 1. Verified base-image mirror | Verifies the published Hummingbird index, mirrors it with `oc-mirror`, re-verifies the internal digest | [Project Hummingbird: a smaller runtime base]({{ '/docs/hummingbird/' | relative_url }}) | clavis builds on UBI 10 and treats Hummingbird as a FIPS-conditional option |
 | 2. Dependency selection | Points Maven at an in-cluster Nexus proxy and pins the `.rhlw` coordinate from the OSV record | [Check the pins]({{ '/docs/check-the-pins/' | relative_url }}) | The clavis Java lane resolves from public Maven repositories; there is no proxy |
 | 3. Golden-path source | Records the base digest and library versions in a Gitea repository; merges a Renovate pull request | [Build the Quarkus image]({{ '/docs/build-the-quarkus-image/' | relative_url }}) | Both use Renovate; the workshop runs it live, clavis ships the configuration |
-| 4. Hermetic build | Forbid-list for public fetches, prefetched dependencies, an egress NetworkPolicy on the build pod, a CycloneDX SBOM | [Building with no network]({{ '/docs/transfer-gate-and-offline-build/' | relative_url }}), [SBOM with Syft]({{ '/docs/generate-the-sbom/' | relative_url }}) | clavis makes only the Python lane hermetic (`--no-index --require-hashes`); its SBOMs are SPDX |
+| 4. Hermetic build | Forbid-list for public fetches, prefetched dependencies, an egress NetworkPolicy on the build pod, a CycloneDX SBOM | [Building with no network]({{ '/docs/transfer-gate-and-offline-build/' | relative_url }}), [SBOM with Syft]({{ '/docs/generate-the-sbom/' | relative_url }}) | clavis makes only the Python lane hermetic (`--no-index --require-hashes`); the Java lane writes SPDX SBOMs and the Python lane CycloneDX |
 | 5. Signing and policy | Keyless signing with Trusted Artifact Signer, a Conforma policy check, then a key-based variant for disconnected verification | [Sign with Tekton Chains]({{ '/docs/sign-with-chains/' | relative_url }}), [Enforce signed-only admission]({{ '/docs/signed-only-admission/' | relative_url }}) | clavis signs with a key only, and RHACS enforces the signer at admission |
 | 6. GitOps promotion | Argo CD deploys the signed digest to stage, then promotes the same digest to production, with the signature verified at admission | Argo CD delivery by digest | Same pattern; clavis adds Argo Rollouts |
 | 7. Compliance evidence | Stores SBOMs and the OSV advisory in Trusted Profile Analyzer; reads the OpenVEX statement and ACS results | [The scan gate]({{ '/docs/scan-gate/' | relative_url }}), [The productized path: RHTAP and Konflux]({{ '/docs/productized-path/' | relative_url }}) | clavis keeps evidence as referrer tags in the registry and has no VEX step |
@@ -612,7 +612,7 @@ cluster and an air gap.
 | Signing | Keyless by default, key-based shown | Key-based only, transparency log off |
 | Policy | Conforma in the pipeline; signature checked at admission | RHACS scan gate in the pipeline; RHACS checks the key-based signer at admission |
 | Evidence | Trusted Profile Analyzer, with OSV and OpenVEX | SBOM and signatures as referrer tags in the registry |
-| SBOM format | CycloneDX | SPDX |
+| SBOM format | CycloneDX | SPDX in the Java lane, CycloneDX in the Python lane |
 | Dependencies | In-cluster Nexus proxy | Maven reads repositories directly; Python uses the curated mirror |
 
 The workshop covers ground clavis leaves out, among it keyless signing,
