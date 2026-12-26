@@ -34,10 +34,10 @@ diagrams change.
 
 ## Status
 
-Built (r01.0), 51 slides with speaker notes on every slide. The Lightwell
-section presents the integration design from the tutorial's appendix; it has
-not been run against the Lightwell repositories. A closing slide maps each
-stage to the Red Hat product behind it. The walkthrough demo
-has not been run live end to end yet, so the deck frames the walkthrough
-as the run to perform; it quotes no measured results. Timings in the presenter guide
-are estimates until the first live run.
+Built, 51 slides with speaker notes on every slide. The Lightwell section
+presents the integration design from the tutorial's appendix; it has not been
+run against the Lightwell repositories. A closing slide maps each stage to the
+Red Hat product behind it. The walkthrough demo has not been run live end to
+end yet, so the deck frames the walkthrough as the run to perform; it quotes no
+measured results. Timings in the presenter guide are estimates until the first
+live run.
