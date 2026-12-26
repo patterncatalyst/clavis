@@ -7,15 +7,19 @@ so the demo narrative stays out of the build and delivery code.
 
 ## Status
 
-Nothing here has been run end to end. The cluster steps need OpenShift Local.
-Without a reachable cluster, each script stops at
-`require_crc` with a clear message. Run any script or the driver with
-`--explain` to read the full narration and the exact commands without
-executing anything.
+The scripts have not been run end to end. The tutorial modules cover the same
+ground step by step, and modules 3 to 11 were run on OpenShift Local 4.22.14;
+`../_plans/crc5-bringup-checklist.md` lists what the scripts still need before
+their first full run. The cluster steps need OpenShift Local. Without a
+reachable cluster, each script stops at `require_crc` with a clear message.
+Run any script or the driver with `--explain` to read the full narration and
+the exact commands without executing anything.
 
-The gitops paths the scripts apply (`operators`, `infrastructure`,
-`argocd/application.yaml`) follow the intended layout of `clavis-gitops` and
-need checking against that repo when the cluster run happens.
+Steps 3 and 5 depend on work still in progress: the transfer gate in
+clavis-python is a stub (`transfer/verify-bundle.sh` checks a signed checksum
+manifest; the bundle tooling around it is not built yet), and the Argo CD
+Application that step 5 applies (`clavis-gitops/argocd/application.yaml`) does
+not exist yet.
 
 ## The six steps
 
@@ -23,7 +27,7 @@ need checking against that repo when the cluster run happens.
 |---|---|---|
 | 1 | `demo-01-bootstrap.sh` | Start CRC, install pinned operators, namespaces, registry and package mirror, the tool images, the Chains signing key and `stackrox-roxctl-token` Secrets, the offline StackRox vulnerability database |
 | 2 | `demo-02-build-sign-java.sh` | Run the `clavis-java-build` pipeline, watch create, await, SBOM, scan gate, emit and Chains signing, verify the signature and SBOM on the gated digest |
-| 3 | `demo-03-airgap-python.sh` | Curate hashed inputs, pass the verified transfer gate, build `clavis-python` with `--no-index --require-hashes`, then gate, emit and sign. The transfer is simulated on one node |
+| 3 | `demo-03-airgap-python.sh` | Curate hashed inputs, pass the transfer gate, build `clavis-python` with `--no-index --require-hashes`, then gate, emit and sign. The transfer is simulated on one node |
 | 4 | `demo-04-scan-gate.sh` | A fixable-CVE image fails the roxctl build gate; an unsigned image is refused at admission by the Trusted image signers policy |
 | 5 | `demo-05-deliver-canary.sh` | Argo CD syncs digest-pinned manifests from `clavis-gitops`; Argo Rollouts promotes and rolls back a canary |
 | 6 | `demo-06-observe-close.sh` | Telemetry in Grafana, a CVE introduced, remediated and re-scanned clean with the time to fix, the static no-bundled-crypto check, and the two FIPS-cluster confirmations |
@@ -49,4 +53,5 @@ Secrets. Secret values come from your own shell; the scripts never read them
 from the repo.
 
 `lib.sh` holds the shared helpers (banner, step, pause, `require_crc`, the
-proof labels).
+proof labels). `PRESENTER-GUIDE.md` maps the talk and the demo steps to the
+deck's slides.
