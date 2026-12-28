@@ -26,10 +26,10 @@ def lane_inputs():
         {"x": 40, "y": 80, "w": 180, "h": 60, "style": "box", "lines": ["Shipwright build", "base pinned by digest"]},
         {"x": 250, "y": 80, "w": 180, "h": 60, "style": "box", "lines": ["Tekton: SBOM,", "scan gate, emit"]},
         {"x": 40, "y": 180, "w": 180, "h": 60, "style": "muted", "lines": ["Public registries", "and Maven Central"]},
-        {"x": 250, "y": 180, "w": 180, "h": 60, "style": "box", "lines": ["Curate wheels", "hashed uv.lock, bundle"]},
-        {"x": 490, "y": 120, "w": 180, "h": 80, "style": "accent", "lines": ["verify-bundle.sh", "signature first,", "then every checksum"]},
-        {"x": 730, "y": 80, "w": 190, "h": 60, "style": "muted", "lines": ["Internal PyPI and", "registry mirrors only"]},
-        {"x": 950, "y": 80, "w": 190, "h": 60, "style": "box", "lines": ["Offline build", "--no-index, hashed lock"]},
+        {"x": 250, "y": 180, "w": 180, "h": 60, "style": "box", "lines": ["make-bundle.sh", "every input, signed"]},
+        {"x": 490, "y": 120, "w": 180, "h": 80, "style": "accent", "lines": ["ingest-bundle.sh", "signature first,", "then every checksum"]},
+        {"x": 730, "y": 80, "w": 190, "h": 60, "style": "muted", "lines": ["Verified bundle only", "bases + source image"]},
+        {"x": 950, "y": 80, "w": 190, "h": 60, "style": "box", "lines": ["Hermetic build", "no network, hashed lock"]},
         {"x": 950, "y": 180, "w": 190, "h": 60, "style": "box", "lines": ["Tekton: SBOM,", "scan gate, emit"]},
         {"x": 40, "y": 335, "w": 250, "h": 55, "style": "ink", "lines": ["Operators and identities"]},
         {"x": 320, "y": 335, "w": 250, "h": 55, "style": "ink", "lines": ["Chains signing, RHACS"]},
@@ -524,7 +524,7 @@ def lightwell_beyond_workshop():
             ["Argo CD by digest", "same digest promoted"],
         ], "box")
         + col(800, 360, [
-            ["Air-gapped Python lane", "curate low, gate (stub), build high"],
+            ["Air-gapped Python lane", "signed bundle, hermetic build"],
             ["FIPS constraints", "system OpenSSL, FIPS-clean code, TLS groups"],
             ["Scan gate fails the build", "roxctl image check before signing"],
             ["RHACS at admission", "key-based signer, guarded break-glass"],
@@ -535,7 +535,65 @@ def lightwell_beyond_workshop():
     g.emit("lightwell-beyond-workshop", 1200, 530, bands=bands, nodes=nodes, edges=[])
 
 
+def hermetic_build_path():
+    W, H = 1180, 380
+    bands = [
+        {"x": 20, "y": 40, "w": 250, "h": 310, "label": "Low side (connected)", "fill": "#fafafa"},
+        {"x": 290, "y": 40, "w": 230, "h": 310, "label": "Transfer gate", "fill": "#fff8ef"},
+        {"x": 540, "y": 40, "w": 240, "h": 310, "label": "clavis-transfer", "fill": "#f1f5f9"},
+        {"x": 800, "y": 40, "w": 360, "h": 310, "label": "Build pod in clavis-highside", "fill": "#fafafa"},
+    ]
+    nodes = [
+        {"x": 40, "y": 85, "w": 210, "h": 90, "style": "box", "lines": ["make-bundle.sh", "source, wheels, RPMs,", "crates, base images,", "SHA256SUMS + signature"]},
+        {"x": 310, "y": 90, "w": 190, "h": 80, "style": "accent", "lines": ["ingest-bundle.sh", "signature, paths,", "completeness, checksums"]},
+        {"x": 310, "y": 250, "w": 190, "h": 70, "style": "ink", "lines": ["Tampered bundle", "rejected, nothing unpacked"]},
+        {"x": 560, "y": 95, "w": 200, "h": 70, "style": "box", "lines": ["Base images", "by digest"]},
+        {"x": 560, "y": 250, "w": 200, "h": 70, "style": "box", "lines": ["OCI source bundle", "source + airgap/"]},
+        {"x": 820, "y": 95, "w": 150, "h": 70, "style": "box", "lines": ["Pull bases", "registries.conf mirror"]},
+        {"x": 990, "y": 95, "w": 150, "h": 70, "style": "accent", "lines": ["buildah build", "no network (unshare)"]},
+        {"x": 990, "y": 250, "w": 150, "h": 70, "style": "box", "lines": ["Push by digest"]},
+        {"x": 820, "y": 250, "w": 150, "h": 70, "style": "ink", "lines": ["SBOM, scan gate,", "emit, Chains signs"]},
+    ]
+    edges = [
+        {"x1": 250, "y1": 130, "x2": 310, "y2": 130, "label": "bundle", "amber": True},
+        {"x1": 405, "y1": 170, "x2": 405, "y2": 250, "label": "fail"},
+        {"x1": 500, "y1": 130, "x2": 560, "y2": 130, "label": "publish", "amber": True},
+        {"x1": 500, "y1": 160, "x2": 560, "y2": 260, "amber": True},
+        {"x1": 760, "y1": 130, "x2": 820, "y2": 130},
+        {"x1": 760, "y1": 270, "x2": 1000, "y2": 165, "label": "context", "lx": -40, "ly": -10},
+        {"x1": 970, "y1": 130, "x2": 990, "y2": 130},
+        {"x1": 1065, "y1": 165, "x2": 1065, "y2": 250},
+        {"x1": 990, "y1": 285, "x2": 970, "y2": 285},
+    ]
+    g.emit("hermetic-build-path", W, H, bands=bands, nodes=nodes, edges=edges)
+
+def airgap_transfer_gate():
+    W, H = 1100, 340
+    bands = [
+        {"x": 20, "y": 40, "w": 330, "h": 280, "label": "Low side (connected)", "fill": "#fafafa"},
+        {"x": 370, "y": 40, "w": 340, "h": 280, "label": "Transfer gate", "fill": "#fff8ef"},
+        {"x": 730, "y": 40, "w": 350, "h": 280, "label": "High side (air-gapped)", "fill": "#fafafa"},
+    ]
+    nodes = [
+        {"x": 40, "y": 85, "w": 290, "h": 70, "style": "box", "lines": ["Collect every input", "source, wheels, RPMs, crates, bases"]},
+        {"x": 40, "y": 215, "w": 290, "h": 70, "style": "box", "lines": ["Sign SHA256SUMS", "ECDSA P-256, key id in bundle.json"]},
+        {"x": 390, "y": 80, "w": 300, "h": 90, "style": "accent", "lines": ["Verify a private copy", "signature, paths, exact file set,", "checksums, key id, replay"]},
+        {"x": 390, "y": 225, "w": 300, "h": 60, "style": "ink", "lines": ["Rejected", "nothing unpacked"]},
+        {"x": 750, "y": 85, "w": 310, "h": 70, "style": "box", "lines": ["Publish", "bases by digest, OCI source image"]},
+        {"x": 750, "y": 215, "w": 310, "h": 70, "style": "accent", "lines": ["Hermetic build", "no network, no credentials"]},
+    ]
+    edges = [
+        {"x1": 185, "y1": 155, "x2": 185, "y2": 215},
+        {"x1": 330, "y1": 250, "x2": 390, "y2": 150, "label": "bundle", "amber": True, "lx": -18},
+        {"x1": 540, "y1": 170, "x2": 540, "y2": 225, "label": "fail"},
+        {"x1": 690, "y1": 120, "x2": 750, "y2": 120, "label": "accepted", "amber": True},
+        {"x1": 905, "y1": 155, "x2": 905, "y2": 215},
+    ]
+    g.emit("airgap-transfer-gate", W, H, bands=bands, nodes=nodes, edges=edges)
+
+
 SPECS = {
+    "airgap-transfer-gate": airgap_transfer_gate,
     "lane-inputs": lane_inputs,
     "workstation-and-cluster": workstation_and_cluster,
     "tag-and-digest": tag_and_digest,
@@ -558,6 +616,7 @@ SPECS = {
     "lightwell-redeploy": lightwell_redeploy,
     "lightwell-renovate": lightwell_renovate,
     "lightwell-beyond-workshop": lightwell_beyond_workshop,
+    "hermetic-build-path": hermetic_build_path,
 }
 
 if __name__ == "__main__":

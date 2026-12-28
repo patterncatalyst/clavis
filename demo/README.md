@@ -15,11 +15,10 @@ reachable cluster, each script stops at `require_crc` with a clear message.
 Run any script or the driver with `--explain` to read the full narration and
 the exact commands without executing anything.
 
-Steps 3 and 5 depend on work still in progress: the transfer gate in
-clavis-python is a stub (`transfer/verify-bundle.sh` checks a signed checksum
-manifest; the bundle tooling around it is not built yet), and the Argo CD
-Application that step 5 applies (`clavis-gitops/argocd/application.yaml`) does
-not exist yet.
+Step 5 depends on work still in progress: the Argo CD Application it applies
+(`clavis-gitops/argocd/application.yaml`) does not exist yet. Step 3 was
+written before the transfer tooling in clavis-python `transfer/` existed and
+is revised when the walkthrough is run end to end.
 
 ## The six steps
 

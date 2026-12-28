@@ -106,9 +106,9 @@ E. Concept trims 15-19, Demos fold-in, then the deck.
 | Appendix A | Lightwell and clavis (concept): workshop track mapping, trust models, where it fits; diagrams lightwell-fit, signing-trust-roots; new Appendices part, `number` front matter overrides the displayed order |
 | Appendix A detail | expanded to the full integration design (find candidate, Java and Python pin moves, provenance, retest, redeploy, Renovate, checklist); 10 new diagrams (12 on the page); deck section 09 added (clavis-r01.0.pptx, 50 slides) |
 | Appendix B | dropped by the owner (2026-12-24); implementation moves to an internal project |
-| C | not started |
+| C | done: module 12 written from a live run on CRC 4.22.14 (2026-12-28, captures in ~/.cache/clavis-run/m12). Hermetic build (owner decision): signed transfer bundle, ingest verify, clavis-transfer namespace, buildah under unshare with no network. First gate run failed on sqlite-libs CVEs in python-314-minimal; base bumped, passed, signed. New diagram hermetic-build-path. Dual review (0 BLOCK) fixes landed and re-run 2026-12-28 (captures in ~/.cache/clavis-run/m12b, run vx6xj): ingest verifies a private copy, replay guard + key_id, publish bound to .verified, strategy split pull/build/push with credential paths hidden from the build; airgap-transfer-gate and lane-inputs diagrams regenerated |
 | D | not started |
-| E | not started |
+| E | not started. Carry: deck.js still says "curated mirror"/"internal mirror" (Python lane notes, Lightwell section close); demo-03 script and page describe the mirror flow and call verify-bundle.sh with one argument (fix in the demo run) |
 
 ## Live-site link breakage (main, r00.0)
 

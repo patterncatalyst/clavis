@@ -78,9 +78,8 @@ embed, so it always matches them.
 
 ## Status
 
-Modules 3 to 11 were run on OpenShift Local 4.22.14 and quote the recorded
-output. Module 12, the offline Python build, is published with no recorded run
-yet. Modules 13 and 14, delivery with Argo CD and Argo Rollouts and the closing
+Modules 3 to 12 were run on OpenShift Local 4.22.14 and quote the recorded
+output. Modules 13 and 14, delivery with Argo CD and Argo Rollouts and the closing
 re-scan, are drafts marked in-progress.
 
 ## License

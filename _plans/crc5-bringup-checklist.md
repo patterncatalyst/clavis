@@ -54,6 +54,14 @@ fixed before merge.
 - **idempotent namespaces** (devops 12): `oc new-project` fails AlreadyExists on
   re-run; use `oc get project X || oc new-project X`.
 
+## After `crc start` on an existing cluster (seen 2026-12-28)
+- Sensor caches a registry TLS failure from boot ("tls check skipped due to
+  previous TLS check errors") and every internal-registry scan fails. Fix:
+  `oc rollout restart deploy/sensor -n stackrox`, wait for it, re-run
+  `stackrox/verify-stackrox.sh`. Add to demo-01 (or verify-stackrox.sh) as a
+  pre-flight.
+- Re-run `infrastructure/registry-auth.sh` (7-day tokens).
+
 ## Verify on first run
 - `tkn ... --showlog` exit-code propagation: DONE 2026-12-22. tkn 0.31.1 has no
   `--exit-with-pipelinerun-error`; demos label each run and read its status

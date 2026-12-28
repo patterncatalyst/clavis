@@ -41,11 +41,11 @@ Both services expose self-test endpoints (`/crypto-selftest` and `/tls-selftest`
 
 The cluster split is about FIPS. The lane split is about inputs, and it decides what each piece is allowed to read.
 
-{% include excalidraw.html file="lane-inputs" alt="Three bands across the top. Connected side, clavis-java: public registries feed the Shipwright build and its Tekton pipeline, and a curation step that hashes wheels into a bundle. The boundary: verify-bundle.sh checks the signature, then every checksum. Air-gapped side, clavis-python: internal mirrors feed an offline build and the same Tekton stages. Below, the cluster band from clavis-gitops: operators and identities, Chains signing and RHACS, Argo CD and Rollouts, observability." caption="Figure 2.2: Which inputs each lane may use" %}
+{% include excalidraw.html file="lane-inputs" alt="Three bands across the top. Connected side, clavis-java: public registries feed the Shipwright build and its Tekton pipeline, and make-bundle.sh, which collects every input of the Python build and signs it. The boundary: ingest-bundle.sh checks the signature, then every checksum. Air-gapped side, clavis-python: only the verified bundle's base images and source image feed a hermetic build with no network, then the same Tekton stages. Below, the cluster band from clavis-gitops: operators and identities, Chains signing and RHACS, Argo CD and Rollouts, observability." caption="Figure 2.2: Which inputs each lane may use" %}
 
 The connected Java lane reads public registries and Maven Central, with every base image pinned by digest. It also curates the Python wheels: it resolves them once, hashes them into a lock and packs a bundle.
 
-The air-gapped Python lane reads only the internal PyPI and registry mirrors. It runs the same pipeline stages as the Java lane (create the build, wait, SBOM, scan gate, emit) against different inputs, so a green Java run says nothing about the Python build.
+The air-gapped Python lane reads only inputs that crossed the transfer gate: base images from the internal registry, and RPMs, wheels and crates from a verified bundle. It runs the same pipeline stages as the Java lane (create the build, wait, SBOM, scan gate, emit) against different inputs, so a green Java run says nothing about the Python build.
 
 Between them, `verify-bundle.sh` is the only path for bytes to cross. It checks the bundle's signature against a key the high side already trusts, then every checksum, and rejects the whole bundle on any mismatch. Everything the air-gapped side builds inherits its trust from that check, which is why it gets a module of its own.
 

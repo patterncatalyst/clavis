@@ -25,7 +25,7 @@ The Java lane gets its crypto from the JDK. Python's common crypto library, `cry
 
 ## Before you start
 
-You need `podman`, `curl` and `jq`, and `$CLAVIS_HOME` from [Start here]({{ '/docs/start-here/' | relative_url }}). Port 8080 must be free. This local build reads the public PyPI index and the Red Hat repositories; [Building with no network]({{ '/docs/transfer-gate-and-offline-build/' | relative_url }}) runs the same Containerfile from mirrors only. [Check the pins]({{ '/docs/check-the-pins/' | relative_url }}) showed that every package in `uv.lock` carries hashes, which this build enforces.
+You need `podman`, `curl` and `jq`, and `$CLAVIS_HOME` from [Start here]({{ '/docs/start-here/' | relative_url }}). Port 8080 must be free. This local build reads the public PyPI index and the Red Hat repositories; [Building with no network]({{ '/docs/transfer-gate-and-offline-build/' | relative_url }}) runs the same Containerfile with no network, from a verified transfer bundle. [Check the pins]({{ '/docs/check-the-pins/' | relative_url }}) showed that every package in `uv.lock` carries hashes, which this build enforces.
 
 ## Step 1: Build the image and keep the log
 
@@ -234,7 +234,7 @@ curl -s 127.0.0.1:8080/crypto-selftest | jq -r '.uses_system_openssl, .cryptogra
 podman stop clavis-python
 ```
 
-Expected output: the container ID, then `true` and `libcrypto.so.3`, then `clavis-python` as it stops. Next, [Building with no network]({{ '/docs/transfer-gate-and-offline-build/' | relative_url }}) runs this build from the internal mirrors behind the transfer gate.
+Expected output: the container ID, then `true` and `libcrypto.so.3`, then `clavis-python` as it stops. Next, [Building with no network]({{ '/docs/transfer-gate-and-offline-build/' | relative_url }}) runs this build on the cluster with no network, from inputs that crossed the transfer gate.
 
 ## For deeper coverage
 

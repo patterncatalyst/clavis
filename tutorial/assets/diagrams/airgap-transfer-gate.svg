@@ -1,29 +1,39 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 340" font-family="'Red Hat Text', system-ui, sans-serif" role="img">
 <defs><marker id="a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#555"/></marker><marker id="am" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#b8650a"/></marker></defs>
-<rect x="20" y="20" width="500" height="190" rx="12" fill="#fafafa" stroke="#ddd"/>
-<text x="32" y="40" font-size="12" font-weight="700" fill="#1d1d1d">Low side (connected)</text>
-<rect x="820" y="20" width="260" height="190" rx="12" fill="#fafafa" stroke="#ddd"/>
-<text x="832" y="40" font-size="12" font-weight="700" fill="#1d1d1d">High side (air-gapped)</text>
-<rect x="40" y="70" width="210" height="80" rx="9" fill="#eef4fb" stroke="#2f6db5" stroke-width="2"/>
-<text x="145.0" y="108.0" font-size="13.5" font-weight="700" fill="#111111" text-anchor="middle">Curate</text>
-<text x="145.0" y="125.0" font-size="11.5" fill="#555555" text-anchor="middle">mirror dependencies</text>
-<rect x="290" y="70" width="210" height="80" rx="9" fill="#eef4fb" stroke="#2f6db5" stroke-width="2"/>
-<text x="395.0" y="108.0" font-size="13.5" font-weight="700" fill="#111111" text-anchor="middle">Hashed lock</text>
-<text x="395.0" y="125.0" font-size="11.5" fill="#555555" text-anchor="middle">every artifact pinned</text>
-<rect x="590" y="70" width="200" height="80" rx="9" fill="#fff8ef" stroke="#e8870c" stroke-width="2"/>
-<text x="690.0" y="108.0" font-size="13.5" font-weight="700" fill="#111111" text-anchor="middle">Verified transfer gate</text>
-<text x="690.0" y="125.0" font-size="11.5" fill="#555555" text-anchor="middle">checksum + signature</text>
-<rect x="850" y="70" width="210" height="80" rx="9" fill="#ffffff" stroke="#111111" stroke-width="2"/>
-<text x="955.0" y="108.0" font-size="13.5" font-weight="700" fill="#111111" text-anchor="middle">High-side build</text>
-<text x="955.0" y="125.0" font-size="11.5" fill="#555555" text-anchor="middle">--no-index --require-hashes</text>
-<rect x="590" y="250" width="200" height="60" rx="9" fill="#ffffff" stroke="#999999" stroke-width="1.5" stroke-dasharray="6 4"/>
-<text x="690.0" y="278.0" font-size="13.5" font-weight="700" fill="#111111" text-anchor="middle">Rejected</text>
-<text x="690.0" y="295.0" font-size="11.5" fill="#555555" text-anchor="middle">transfer halts</text>
-<path d="M250,110.0 L290,110.0" fill="none" stroke="#555" stroke-width="2" marker-end="url(#a)"/>
-<path d="M500,110.0 L590,110.0" fill="none" stroke="#b8650a" stroke-width="2" marker-end="url(#am)"/>
-<path d="M790,110.0 L850,110.0" fill="none" stroke="#b8650a" stroke-width="2" marker-end="url(#am)"/>
-<path d="M690.0,150 L690.0,250" fill="none" stroke="#555" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#a)"/>
-<text x="724.0" y="200.0" font-size="11" fill="#ffffff" stroke="#ffffff" stroke-width="3" paint-order="stroke" text-anchor="middle">mismatch</text>
-<text x="724.0" y="200.0" font-size="11" fill="#555" text-anchor="middle">mismatch</text>
-<text x="690" y="55" font-size="11" fill="#b8650a" text-anchor="middle" font-weight="700">AIR-GAP BOUNDARY</text>
+<rect x="20" y="40" width="330" height="280" rx="12" fill="#fafafa" stroke="#ddd"/>
+<text x="32" y="60" font-size="12" font-weight="700" fill="#888">Low side (connected)</text>
+<rect x="370" y="40" width="340" height="280" rx="12" fill="#fff8ef" stroke="#ddd"/>
+<text x="382" y="60" font-size="12" font-weight="700" fill="#888">Transfer gate</text>
+<rect x="730" y="40" width="350" height="280" rx="12" fill="#fafafa" stroke="#ddd"/>
+<text x="742" y="60" font-size="12" font-weight="700" fill="#888">High side (air-gapped)</text>
+<rect x="40" y="85" width="290" height="70" rx="9" fill="#ffffff" stroke="#111111" stroke-width="2"/>
+<text x="185.0" y="118.0" font-size="13.5" font-weight="700" fill="#111111" text-anchor="middle">Collect every input</text>
+<text x="185.0" y="135.0" font-size="11.5" fill="#555555" text-anchor="middle">source, wheels, RPMs, crates, bases</text>
+<rect x="40" y="215" width="290" height="70" rx="9" fill="#ffffff" stroke="#111111" stroke-width="2"/>
+<text x="185.0" y="248.0" font-size="13.5" font-weight="700" fill="#111111" text-anchor="middle">Sign SHA256SUMS</text>
+<text x="185.0" y="265.0" font-size="11.5" fill="#555555" text-anchor="middle">ECDSA P-256, key id in bundle.json</text>
+<rect x="390" y="80" width="300" height="90" rx="9" fill="#fff8ef" stroke="#e8870c" stroke-width="2"/>
+<text x="540.0" y="115.5" font-size="13.5" font-weight="700" fill="#111111" text-anchor="middle">Verify a private copy</text>
+<text x="540.0" y="132.5" font-size="11.5" fill="#555555" text-anchor="middle">signature, paths, exact file set,</text>
+<text x="540.0" y="147.5" font-size="11.5" fill="#555555" text-anchor="middle">checksums, key id, replay</text>
+<rect x="390" y="225" width="300" height="60" rx="9" fill="#f1f5f9" stroke="#64748b" stroke-width="2"/>
+<text x="540.0" y="253.0" font-size="13.5" font-weight="700" fill="#111111" text-anchor="middle">Rejected</text>
+<text x="540.0" y="270.0" font-size="11.5" fill="#555555" text-anchor="middle">nothing unpacked</text>
+<rect x="750" y="85" width="310" height="70" rx="9" fill="#ffffff" stroke="#111111" stroke-width="2"/>
+<text x="905.0" y="118.0" font-size="13.5" font-weight="700" fill="#111111" text-anchor="middle">Publish</text>
+<text x="905.0" y="135.0" font-size="11.5" fill="#555555" text-anchor="middle">bases by digest, OCI source image</text>
+<rect x="750" y="215" width="310" height="70" rx="9" fill="#fff8ef" stroke="#e8870c" stroke-width="2"/>
+<text x="905.0" y="248.0" font-size="13.5" font-weight="700" fill="#111111" text-anchor="middle">Hermetic build</text>
+<text x="905.0" y="265.0" font-size="11.5" fill="#555555" text-anchor="middle">no network, no credentials</text>
+<path d="M185,155 L185,215" fill="none" stroke="#555" stroke-width="2" marker-end="url(#a)"/>
+<path d="M330,250 L390,150" fill="none" stroke="#b8650a" stroke-width="2" marker-end="url(#am)"/>
+<text x="342.0" y="194.0" font-size="11" fill="#ffffff" stroke="#ffffff" stroke-width="3" paint-order="stroke" text-anchor="middle">bundle</text>
+<text x="342.0" y="194.0" font-size="11" fill="#b8650a" text-anchor="middle">bundle</text>
+<path d="M540,170 L540,225" fill="none" stroke="#555" stroke-width="2" marker-end="url(#a)"/>
+<text x="546.0" y="191.5" font-size="11" fill="#ffffff" stroke="#ffffff" stroke-width="3" paint-order="stroke" text-anchor="middle">fail</text>
+<text x="546.0" y="191.5" font-size="11" fill="#555" text-anchor="middle">fail</text>
+<path d="M690,120 L750,120" fill="none" stroke="#b8650a" stroke-width="2" marker-end="url(#am)"/>
+<text x="726.0" y="114.0" font-size="11" fill="#ffffff" stroke="#ffffff" stroke-width="3" paint-order="stroke" text-anchor="middle">accepted</text>
+<text x="726.0" y="114.0" font-size="11" fill="#b8650a" text-anchor="middle">accepted</text>
+<path d="M905,155 L905,215" fill="none" stroke="#555" stroke-width="2" marker-end="url(#a)"/>
 </svg>

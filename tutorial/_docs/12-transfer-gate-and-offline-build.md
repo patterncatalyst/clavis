@@ -1,204 +1,332 @@
 ---
 title: "Building with no network"
-description: "How clavis-python builds on a network with no outbound access: internal mirrors, a fully hashed uv.lock, --no-index --require-hashes, the committed build-inputs, and a stub of the verified-transfer gate."
-duration: 45 minutes
+description: "Carry every input of the Python build across the air gap in one signed bundle, verify it on the high side, and run the build with no network in the deny-egress namespace, through the scan gate to a Chains signature."
+duration: 60 minutes
 order: 12
 part: "The air-gapped Python lane"
-label: "Chapter"
-kind: concept
+label: "Module"
+kind: module
 permalink: /docs/transfer-gate-and-offline-build/
 ---
 
-## Learning objectives
-
-By the end of this chapter you can:
-
-- List every input a production build consumes and the mirror that serves each one.
-- Explain how `uv.lock`, `--no-index`, and `--require-hashes` combine to reject a substituted file.
-- Read the `AIRGAP` switch in the `Containerfile` and the `buildah-airgap` strategy that sets it.
-- Say why `build-inputs/` is committed under that name.
-- Describe the transfer gate's intended flow and state what the current stub does and does not do.
-
-## Diagram
-
-{% include excalidraw.html file="airgap-transfer-gate" alt="Three stages left to right. Low side: curate a mirror and a hashed lock file. Verified transfer gate: checksum and signature check on the bundle. High side: build with no index and required hashes from the internal mirror only." caption="Figure 12.1: Curate on the low side, verify at the gate, build on the high side from the mirror only." %}
-
 ## Why this matters
 
-The FastAPI service was built with network access. A production build on the high side has none. Nothing may be fetched from PyPI, crates.io, or a public registry, and yet the build must still be able to prove that every file it used is the file the maintainers meant. The inputs are enumerated, mirrored, and hash-checked, and the same `Containerfile` runs in both modes. The new idea is that the lock file, not the network, is the source of trust.
+The FastAPI image in [Build the FastAPI image]({{ '/docs/fastapi-and-openssl/' | relative_url }}) read PyPI, crates.io and the Red Hat RPM repositories while it built. A high-side build can reach none of them, and it still has to prove that every file it used is the file someone meant it to use. The answer is a transfer gate. The connected low side collects every input into one bundle and signs it. The high side verifies the whole bundle before it unpacks anything, and the build reads nothing else: its RUN steps have no network at all.
 
-The files are in [clavis-python](https://github.com/patterncatalyst/clavis-python): `docs/AIR-GAP.md`, `Containerfile`, `uv.lock`, `build-inputs/*`, `transfer/README.md`, `transfer/verify-bundle.sh`, `shipwright/*`, and `scripts/build-airgap.sh`. Raw URLs follow `https://raw.githubusercontent.com/patterncatalyst/clavis-python/main/<path>`.
+{% include excalidraw.html file="airgap-transfer-gate" alt="Three bands left to right. Low side: collect every input (source, wheels, RPMs, crates, base images), then sign SHA256SUMS. Transfer gate: verify a private copy of the bundle (signature, paths, exact file set, checksums, key id, replay); a failure is rejected with nothing unpacked. High side: publish the base images by digest and an OCI source image, then a hermetic build with no network and no credentials." caption="Figure 12.1: Collect and sign on the low side, verify a private copy at the gate, build on the high side from verified inputs only." %}
 
-## The inputs
+## Learning objectives
 
-`docs/AIR-GAP.md` lists what a production build consumes. There are four classes:
+- Build a signed transfer bundle and say what each part of it is for.
+- Verify and unpack it on the high side, and watch a tampered copy fail.
+- Publish the verified inputs to `clavis-transfer`, where the build may pull and not push.
+- Run the Python pipeline in the deny-egress namespace and read its scan gate.
+- Verify the signature and provenance Chains wrote for the Python image.
 
-| Input | Source on the high side | Mechanism |
+## Before you start
+
+You need the cluster from [Bootstrap the platform]({{ '/docs/bootstrap-the-platform/' | relative_url }}) and `$CLAVIS_HOME` from [Start here]({{ '/docs/start-here/' | relative_url }}). Log `oc` in as a cluster admin with `oc login`: `publish.sh` pushes to `clavis-transfer` with the session token, and a client-certificate kubeconfig has none. On the workstation you need `podman`, `skopeo`, `buildah`, `uv`, `python3`, `openssl`, `jq`, `tkn` and `cosign`. The workstation plays both sides: it is the connected low side when it makes the bundle, and the high side's ingest host when it verifies and publishes.
+
+Apply the current infrastructure, which adds the `clavis-transfer` namespace and the build's mirror configuration, and refresh the registry credential:
+
+```bash
+cd "$CLAVIS_HOME/clavis-gitops"
+tools/with-tool-images.sh infrastructure/ | oc apply --server-side --force-conflicts -f -
+infrastructure/registry-auth.sh
+```
+
+## What crosses the gap
+
+`transfer/make-bundle.sh` collects one of everything the build reads:
+
+| Bundle path | Contents | Checked on the high side by |
 |---|---|---|
-| Base images, by digest | internal registry | `registries.conf` mirror for `registry.access.redhat.com`; images carried with `oc mirror` v2 |
-| Python wheels and sdists | internal flat PyPI mirror | `uv pip install --no-index --find-links $UV_FIND_LINKS --require-hashes` |
-| Build tools (maturin, setuptools, hatchling, uv) | same mirror | hash-pinned in `build-inputs/*.txt` |
-| Rust crates for `cryptography` | internal crate mirror | `build-inputs/cargo-config.airgap.toml` |
+| `source.tar` | `git archive` of the commit | the bundle signature |
+| `wheels/` | exactly the hashed files `uv.lock` and `build-inputs/*.txt` name: sdists for `cffi` and `cryptography`, CPython 3.14 x86_64 wheels for the rest | the signature, then `uv --require-hashes` |
+| `rpms/` | the closure of `build-inputs/build-rpms.txt`, resolved inside the pinned build base | the signature, then `dnf` against the Red Hat release key |
+| `crates.tar` | `cargo vendor --locked` of the `cryptography` sdist's `Cargo.lock` | the signature, then cargo against `Cargo.lock` |
+| `images/` | each `FROM` image, every architecture, so the pinned index digest survives | the signature, then the digest pin |
+| `SHA256SUMS`, `.sig` | a checksum per file and an ECDSA P-256 signature over the list | the trusted public key |
 
-Base images need no change to the `Containerfile`. Digest references are location-independent, so a `registries.conf` mirror entry redirects pulls of `registry.access.redhat.com/...@sha256:...` to the internal registry, and the digest still has to match. The registry can lie about where an image comes from, but not about what it contains. The node's mirror settings cover the images the cluster runs. The build strategy pulls its base images from inside the build pod, so the step needs its own `registries.conf` with the same mirror entry; no build has run on a cluster yet.
+Every input is checked twice: once by the bundle signature, and once by its own ecosystem's lock or key. The lock files say what was resolved on the low side; the signature says that what arrived is what was sent.
 
-## How the code works
+{% include excalidraw.html file="hermetic-build-path" alt="Four bands left to right. Low side: make-bundle.sh produces source, wheels, RPMs, crates, base images, SHA256SUMS and a signature. Transfer gate: ingest-bundle.sh checks the signature, paths, completeness and checksums; a tampered bundle is rejected and nothing is unpacked. clavis-transfer: base images by digest and the OCI source bundle with airgap/. Build pod in clavis-highside: pull the bases through the registries.conf mirror, buildah build with no network inside unshare, push by digest, then SBOM, scan gate, emit and Chains signing." caption="Figure 12.2: The verified inputs reach the build through clavis-transfer; only the base-image pull and the push use the network." %}
 
-### The lock file is the allow-list
+## Step 1: Create the transfer key
 
-`uv.lock` is committed and fully hashed. It names each package at one version and lists the SHA-256 of every acceptable file (wheel or sdist). The `Containerfile` converts it into a requirements file in the build:
-
-```dockerfile
-RUN /opt/uv/bin/uv export --frozen --no-dev --no-emit-project --format requirements-txt \
-        -o requirements.txt
+```bash
+cd "$CLAVIS_HOME/clavis-python"
+transfer/transfer-key.sh "$CLAVIS_HOME/transfer-key"
 ```
 
-`--frozen` means use the lock as written and do not re-resolve, so no network lookup is possible. `--no-dev` leaves out pytest and ruff. `--no-emit-project` leaves out the app itself, which is installed separately from the checked-out source. The output has one block per package, each with `--hash=sha256:...` lines.
+Expected output (your path differs):
 
-In the lock itself, each `[[package]]` entry records the sdist and every wheel with its hash:
+```text
+private: /home/you/clavis/transfer-key/transfer-key.pem (keep on the low side)
+public:  /home/you/clavis/transfer-key/transfer-key.pub.pem (install on the ingest host)
+```
+
+The script refuses to overwrite an existing key; to run the module again, reuse the key or remove the directory first. ECDSA P-256 with SHA-256 is approved under FIPS 140-3. On a real low side the private key lives in an HSM or KMS, and the public half reaches the ingest host through a channel other than the bundle.
+
+## Step 2: Build the bundle on the low side
+
+```bash
+work=$(mktemp -d)
+transfer/make-bundle.sh "$work/bundle" "$CLAVIS_HOME/transfer-key/transfer-key.pem"
+```
+
+The script refuses a working tree with uncommitted changes, because the bundle names a commit. It takes about a minute. Expected output (the commit and path differ):
+
+```text
+== source (bf1c6b314606252d5ebe4dc60d60bcf274002ce6)
+== wheels and sdists
+53 files
+== rpms and crates (inside registry.access.redhat.com/ubi10/ubi@sha256:ed981255cbea5a1bab30f599846805f28e16c15eb56a8c3d780978cf2fa0c552)
+50 rpms
+== base images
+ubi10-ubi
+ubi10-python-314-minimal
+== SHA256SUMS and signature
+bundle /tmp/clavis-m12b.jwrE/bundle: 218 files, 805M
+```
+
+Three details make the bundle exact. `fetch-inputs.py` asks the PyPI JSON API for each pinned release and keeps only files whose SHA-256 is in the lock, so nothing unlocked rides along. The RPMs are resolved by `dnf` inside the same pinned image the build starts from, so the closure is what that image lacks and no more. The crates are vendored by the `cargo` from that closure, the one the build will run. Most of the 805 MB is the two base images in four architectures each; copying the whole index is what keeps the digest the Containerfile pins.
+
+## Step 3: Verify and unpack on the high side
+
+```bash
+transfer/ingest-bundle.sh "$work/bundle" "$CLAVIS_HOME/transfer-key/transfer-key.pub.pem" "$work/ingest"
+```
+
+Expected output:
+
+```text
+Verifying signature over SHA256SUMS ...
+Checking listed paths ...
+Checking the bundle holds exactly the listed files ...
+Verifying 218 checksums ...
+Bundle verified.
+context: /tmp/clavis-m12b.jwrE/ingest/context
+  commit bf1c6b314606252d5ebe4dc60d60bcf274002ce6, created 2026-12-28T18:06:38Z
+  50 rpms, 53 wheels and sdists, 33 crates
+```
+
+`ingest-bundle.sh` first copies the bundle into `$work/ingest/bundle`, a directory only you can write, and checks that copy. Every later step, including `publish.sh`, reads the copy, so a file swapped on the transfer media after the check never reaches the build.
+
+The order of the checks matters. The signature is checked first, because an attacker who can edit `SHA256SUMS` can make any file pass its checksum. Each listed path must be a plain relative path, so a signed `../` line cannot point outside the bundle. The bundle must hold exactly the listed files, because `sha256sum --check` ignores a file nobody listed. Only then are the checksums compared, and `bundle.json` must name the key that signed it. Ingest also refuses archive members that are links, setuid files or that leave their directory, and unpacks nothing unless every check passes.
+
+Ingest records the bundle it accepted in `~/.local/state/clavis-transfer/last-accepted`. A different bundle created earlier is refused, so an old bundle that still carries a valid signature, and pins inputs since found vulnerable, cannot be replayed. The same bundle may be ingested again.
+
+The result is a build context: the source tree with `airgap/rpms`, `airgap/wheels` and `airgap/vendor` filled in, and `$work/ingest/.verified`, which holds the hash of `SHA256SUMS` and of the unpacked context.
+
+## Step 4: Publish the inputs to the cluster
+
+```bash
+transfer/publish.sh "$work/ingest" "$CLAVIS_HOME/transfer-key/transfer-key.pub.pem"
+```
+
+Expected output:
+
+```text
+== base images
+image-registry.openshift-image-registry.svc:5000/clavis-transfer/ubi10-ubi@sha256:ed981255cbea5a1bab30f599846805f28e16c15eb56a8c3d780978cf2fa0c552  (from registry.access.redhat.com/ubi10/ubi@sha256:ed981255cbea5a1bab30f599846805f28e16c15eb56a8c3d780978cf2fa0c552)
+image-registry.openshift-image-registry.svc:5000/clavis-transfer/ubi10-python-314-minimal@sha256:8503e24454194aafb23003a8f6898b8a93cca93f9bcb4fb5324d47918057f3f3  (from registry.access.redhat.com/ubi10/python-314-minimal@sha256:8503e24454194aafb23003a8f6898b8a93cca93f9bcb4fb5324d47918057f3f3)
+== source bundle
+image-registry.openshift-image-registry.svc:5000/clavis-transfer/clavis-python-source@sha256:723d7ca01c4dcdf291d9b0f663513834f18699922889bf7df319c38c156e4e88  (commit bf1c6b314606252d5ebe4dc60d60bcf274002ce6, tagged ingested)
+== PyPI mirror
+53 files in the mirror
+```
+
+`publish.sh` verifies the copy again and refuses to run if it, or the context, no longer matches `.verified`. It also checks that each image directory holds the digest `bundle.json` claims. The mirrored digests equal the public ones: `skopeo copy --all --preserve-digests` keeps every manifest byte. The context becomes an OCI image tagged `ingested`, which the `Build` names as its source. The wheels also go to the PyPI mirror, a browsable index for high-side developers; the build does not use it.
+
+`clavis-transfer` is a separate namespace for a reason. The build identity, `clavis-builder`, pushes its output to `clavis-highside`, so inputs kept there could be overwritten by a build. In `clavis-transfer` it may only pull. `infrastructure/verify-airgap.sh` checks both halves:
+
+```text
+PASS  builder SA may pull from clavis-transfer         (yes)
+PASS  builder SA may not push to clavis-transfer       (no)
+```
+
+## Step 5: Apply the build and the pipeline
+
+```bash
+oc apply --server-side --force-conflicts \
+  -f shipwright/clusterbuildstrategy-buildah-airgap.yaml -f shipwright/build.yaml
+"$CLAVIS_HOME/clavis-gitops/tools/with-tool-images.sh" tekton/ |
+  oc apply --server-side --force-conflicts -n clavis-highside -f -
+```
+
+The strategy runs three steps that share one buildah storage volume: `pull` and `push` hold the registry credential, and `build` does not. Four parts of it carry the air gap.
+
+**The base-image pull goes to the mirror.** The pull runs inside the build pod, so the node's mirror settings do not apply. The strategy mounts a `registries.conf` from clavis-gitops `infrastructure/buildah-airgap.yaml`, with one digest-only entry per approved image:
 
 ```toml
-[[package]]
-name = "annotated-doc"
-version = "0.0.7"
-source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/.../annotated_doc-0.0.7.tar.gz", hash = "sha256:0a30...c2b5", size = 10764, ... }
-wheels = [
-    { url = "https://files.pythonhosted.org/.../annotated_doc-0.0.7-py3-none-any.whl", hash = "sha256:6bc3...9dc6", size = 5286, ... },
-]
+[[registry]]
+prefix = "registry.access.redhat.com/ubi10/python-314-minimal"
+location = "registry.access.redhat.com/ubi10/python-314-minimal"
+[[registry.mirror]]
+location = "image-registry.openshift-image-registry.svc:5000/clavis-transfer/ubi10-python-314-minimal"
+pull-from-mirror = "digest-only"
 ```
 
-Recording the sdist alongside the wheels is what lets `--no-binary cryptography` work: the source archive is in the allow-list too.
+The base-image gate is unchanged: it pulls only the `Build`'s `approved-base-images`, then builds with `--pull=never` and a policy that rejects every transport.
 
-### The three flags
-
-The install step in air-gap mode is:
+**RUN steps have no network.** buildah's chroot isolation shares the pod's network and refuses `--network=none`, so the build step runs buildah inside new user, network and mount namespaces:
 
 ```bash
-FLAGS="--no-index --find-links $UV_FIND_LINKS"
-UVI="/opt/uv/bin/uv pip install --python $VENV_PY $FLAGS --require-hashes"
+unshare --user --net --mount --map-users=0:0:65536 --map-groups=0:0:65536 -- \
+  bash -euo pipefail -c '
+    for d in $CLAVIS_HIDE; do
+      if [[ -d $d ]]; then mount -t tmpfs -o size=64k,mode=0700 clavis-hidden "$d"; fi
+    done
+    exec buildah --storage-driver="$STORAGE_DRIVER" build --pull=never \
+      --signature-policy "$1" --format oci --file "$CONTAINERFILE" \
+      --build-arg "AIRGAP=$AIRGAP" --build-arg "UV_FIND_LINKS=$UV_FIND_LINKS" \
+      --tag "$OUTPUT_TAG" "$CONTEXT"
+  ' build "$policy_dir/clavis-build-policy.json"
 ```
 
-Each flag closes a different gap:
+The identity map keeps root as root and every file owner's ID unchanged. The new network namespace holds only a loopback device, so a RUN step cannot reach the mirror, the registry or DNS. `tests/test_base_gate.sh` includes a RUN step that fails if it can connect out; removing the `unshare` makes that case fail.
 
-- `--no-index` removes PyPI as a candidate source. If a file is not in the mirror, the install fails, and it does not fall back to the public internet.
-- `--find-links $UV_FIND_LINKS` points at the internal flat directory of wheels and sdists, served over HTTPS.
-- `--require-hashes` makes uv refuse any requirement without a hash and any file whose digest is not in the list. A mirror operator, a man in the middle, or a compromised upload cannot substitute a different `cryptography` without the install failing.
+**RUN steps hold no secret.** The build runs `cryptography`'s and `cffi`'s build scripts and every crate's `build.rs` as root. The build step has no registry credential, and inside its mount namespace an empty tmpfs covers each path where the pod holds one (`CLAVIS_HIDE`: the service account token, Tekton's copied credentials, Shipwright's pull secret). buildah also drops `CAP_SYS_PTRACE` for RUN steps, so they cannot read another process's root or environment; the cover is for a step that escapes its chroot. The run below shows the split:
 
-The lock is generated on the low side, where resolution is possible. The hash check on the high side is the guarantee that what arrived is what was resolved.
+```text
+step-source-default: auth=false env=0
+step-pull: auth=true env=1
+step-build: auth=false env=0
+step-push: auth=true env=1
+```
 
-### The `AIRGAP` switch
-
-The same `Containerfile` serves online verification and the air-gapped build:
+**The Containerfile reads `airgap/`.** With `AIRGAP=1`, each step that needs inputs bind-mounts `airgap/` from the context, so nothing from it lands in a layer:
 
 ```dockerfile
-ARG AIRGAP=0
-ARG UV_DEFAULT_INDEX=
-ARG UV_FIND_LINKS=
+RUN --mount=type=bind,source=airgap,target=/airgap \
+    set -eu; \
+    if [ "$AIRGAP" = 1 ]; then \
+        rpm --import /etc/pki/rpm-gpg/RPM-GPG-KEY-redhat-release; \
+        dnf install -y --disablerepo='*' --setopt=install_weak_deps=False \
+            --setopt=localpkg_gpgcheck=1 /airgap/rpms/*.rpm; \
 ```
 
-With `AIRGAP=0`, `UV_DEFAULT_INDEX` may point at a public or private index, or be empty for PyPI. With `AIRGAP=1`, the build uses `--no-index --find-links`. The same split applies to the bootstrap of `uv` itself: in air-gap mode `pip install --no-index --find-links ... --require-hashes -r build/uv-bootstrap.txt` installs it from the mirror, with every acceptable file hash listed. There is no step that downloads a tool without a hash.
+The wheel installs keep `--no-index --find-links /airgap/wheels --require-hashes`, and `build-inputs/cargo-config.airgap.toml` points cargo at `/airgap/vendor` with `offline = true`.
 
-Rust needs its own handling. `cryptography`'s sdist does not vendor its crates, so compiling it pulls them from a registry. When `AIRGAP=1`, the build copies `build/cargo-config.airgap.toml` to `$HOME/.cargo/config.toml`:
-
-```toml
-[source.crates-io]
-replace-with = "internal-mirror"
-
-[source.internal-mirror]
-registry = "sparse+https://crates.mirror.internal.example/index/"
-
-[net]
-offline = false
-
-[registries.internal-mirror]
-index = "sparse+https://crates.mirror.internal.example/index/"
-```
-
-`replace-with` redirects every crates.io lookup to the internal mirror. The URL is a placeholder to edit. Cargo verifies each crate against the checksums in the sdist's `Cargo.lock`, so the crate mirror is checked too, by a different mechanism than the Python files. `docs/AIR-GAP.md` flags this as a known gap: curating the crate bundle is part of the transfer gate, and local online builds fetch crates from crates.io.
-
-### `build-inputs/` and its name
-
-The directory holds `uv-bootstrap.txt`, `build-requirements.txt`, `cargo-config.airgap.toml`, and `select-requirements.py`. The `Containerfile` copies it into the image as `./build/`. The odd naming has a reason documented in the file: the bare name `build/` is gitignored for build output, so committing inputs there would silently drop them on a fresh clone. Naming the source directory `build-inputs/` keeps it tracked while the in-image name stays short.
-
-`select-requirements.py` is a standard-library-only filter. It reads a hashed requirements file, treats any line starting in column 0 as a new package block, keeps indented `--hash` continuation lines with their block, and prints only the named packages. The `Containerfile` uses it to pull the `cffi` block into its own file so `cffi` can be built before `cryptography`. It is run with `python3.14 -I`, which isolates the interpreter from the current directory and user site, so a planted module cannot be imported by accident.
-
-### The Shipwright side
-
-`shipwright/clusterbuildstrategy-buildah-airgap.yaml` defines the strategy `buildah-airgap`. It is similar to the Java strategy from the Java lane, with the air-gap switches added as parameters: `airgap` (default `"1"`) and `uv-find-links` (no default, so a build that omits it fails instead of guessing). The parameters reach the script as environment variables, never spliced into the script text, and the build itself is the last line of the base-image gate:
+## Step 6: Run the pipeline
 
 ```bash
-b build --pull=never --signature-policy "$policy_dir/clavis-build-policy.json" \
-  --format oci --file "$CONTAINERFILE" \
-  --build-arg "AIRGAP=$AIRGAP" --build-arg "UV_FIND_LINKS=$UV_FIND_LINKS" \
-  --tag "$OUTPUT_TAG" "$CONTEXT"
+pr=$(oc create -n clavis-highside -f tekton/pipelinerun.yaml -o jsonpath='{.metadata.name}')
+tkn pipelinerun logs -f "$pr" -n clavis-highside >/dev/null 2>&1 || true
+tkn pipelinerun describe "$pr" -n clavis-highside | sed -n '/^Results/,/^Workspaces/p;/^Taskruns/,$p'
 ```
 
-`b` wraps `buildah --storage-driver=...`. The build args only switch the `Containerfile` into air-gap mode; `--no-index` and `--require-hashes` are enforced by the `Containerfile`'s own `RUN` lines. A contributor who removes them can still reach only the internal mirror, because the namespace's egress policy blocks everything else.
+The run takes about two minutes. Expected output (names and digest differ):
 
-This strategy lets Shipwright manage the push. It pushes to `oci:$(params.shp-output-directory)`, an OCI layout directory, and Shipwright then pushes that layout and reports the digest in `.status.output.digest`. The `Build` in `shipwright/build.yaml` uses internal placeholder hosts for the Git source, registry output, and `uv-find-links` value; replace them with real internal names. The strategy's own buildah image is pinned by digest and carries a comment to mirror it internally, since the strategy image is itself an input.
+```text
+Results
 
-The strategy also decides which base images a build may use, and it lets buildah enforce that rather than parsing the `Containerfile` itself. The `Build` lists `approved-base-images`: registry references pinned by digest. The step checks that its storage starts empty, pulls exactly those images, then runs `buildah build --pull=never` with a signature policy that rejects every transport. buildah resolves `FROM`, `COPY --from`, `RUN --mount from=` and stage names with its own parser and finds only the approved images in storage. A `FROM` naming anything else fails as "image not known", a `COPY --from` or mount source fails as "no stage or image found", and a base read from a file in the source tree (`oci-archive:`, `dir:`) is "rejected by policy". An earlier version parsed the `Containerfile` in shell to find image references, and review found several inputs that it and buildah read differently, such as a comment line ending in a backslash, so the check moved into buildah. `tests/test_base_gate.sh` runs the same block in the strategy's pinned buildah image against approved and rejected `Containerfile` shapes.
+ NAME           VALUE
+ IMAGE_URL      image-registry.openshift-image-registry.svc:5000/clavis-highside/clavis-python
+ IMAGE_DIGEST   sha256:c2132841ac7ba3c13183b441b0b2c5be7541c6ac50cf80176baa701cde400ab4
 
-The list is trusted because the build cannot change it. The build never applies its own `Build`: `shipwright/build.yaml` takes effect when someone with rights in the high-side namespace applies it, so review of that file is the control. A `BuildRun` can normally override a `Build`'s parameters, env, source and output, which would let anyone allowed to start a build approve their own base. Admission policies in the GitOps repository deny those overrides in the high-side namespace and require high-side `Build`s to use this strategy. The Java lane's strategy has no such gate; it builds on the connected side.
+Workspaces
+Taskruns
 
-The Tekton pipeline in `tekton/` has the same five-task shape as the Java lane. Its README notes one air-gap addition: the scan gate runs against Scanner V4's vulnerability database as uploaded offline, so a result is only as current as the last upload, and the upload date should be recorded next to each gate result.
+ NAME                                  TASK NAME         STARTED          DURATION   STATUS
+ clavis-python-vx6xj-emit-image        emit-image        7 seconds ago    6s         Succeeded
+ clavis-python-vx6xj-scan-gate         scan-gate         18 seconds ago   11s        Succeeded
+ clavis-python-vx6xj-syft-sbom         syft-sbom         27 seconds ago   9s         Succeeded
+ clavis-python-vx6xj-await-buildrun    await-buildrun    2 minutes ago    1m38s      Succeeded
+ clavis-python-vx6xj-create-buildrun   create-buildrun   2 minutes ago    5s         Succeeded
+```
 
-To build the way the high side does outside a cluster, `scripts/build-airgap.sh <uv-find-links-url> [tag]` runs `podman build` with `AIRGAP=1`. It must run on a host whose `registries.conf` mirrors the Red Hat registry to the internal one.
-
-## The transfer gate (a stub)
-
-Everything above assumes the mirror's contents are right. Getting them there is the job of the verified-transfer gate, and in the current repository that gate is a stub. This is the part of the chapter to read with that limit in mind.
-
-The design, from `transfer/README.md`, is four steps. On the low side, resolve `uv.lock`, download exactly the hashed files it names (sdists for `cryptography` and `cffi`, wheels for the rest), `cargo vendor` the crates, and `skopeo copy` the pinned images. Bundle them with a `SHA256SUMS` manifest and a detached signature made on the low side. On ingest, verify the signature against a pre-trusted public key and then every checksum; any mismatch rejects the whole bundle. Finally, load the internal PyPI mirror, the crate mirror, and the registry.
-
-What exists today is `transfer/verify-bundle.sh`, a skeleton of the ingest check:
+The build log shows the offline path: `dnf` ends with `Complete!` from the bundled RPMs, cargo compiles 40 crates from the vendored tree, and `cryptography` builds from its sdist into `cryptography-51.0.1-cp314-abi3-linux_x86_64.whl`. The build TaskRun records which source bundle it built:
 
 ```bash
-openssl dgst -sha256 -verify "$PUBKEY" -signature "$BUNDLE/SHA256SUMS.sig" "$BUNDLE/SHA256SUMS"
-(cd "$BUNDLE" && sha256sum --check --strict SHA256SUMS)
+oc get taskrun -n clavis-highside -l "buildrun.shipwright.io/name=$(oc get buildrun -n clavis-highside \
+  --sort-by=.metadata.creationTimestamp -o name | tail -1 | cut -d/ -f2)" \
+  -o jsonpath='{.items[0].status.results[?(@.name=="shp-source-default-image-digest")].value}{"\n"}'
 ```
 
-The signature is checked before any checksum is trusted, because an attacker who can edit `SHA256SUMS` can make bad files pass. `--strict` makes `sha256sum` fail on malformed lines instead of skipping them. A `--dry-run` flag prints the plan without running it.
+```text
+sha256:723d7ca01c4dcdf291d9b0f663513834f18699922889bf7df319c38c156e4e88
+```
 
-What the stub does not do:
+That is the digest `publish.sh` printed in Step 4.
 
-- There is no curate-and-bundle tool on the low side. The bundle format is described, not produced.
-- There is no automated loading of the mirrors, and no test suite for the gate.
-- The crate bundle is not curated, which is the known gap above.
-- Key distribution for the trusted public key is out of scope.
+### The gate works on the high side too
 
-The full tooling is planned for a later iteration. Until then, the `--require-hashes` check at build time is the control that does exist, and it protects the Python files only. It is a real control, but it cannot tell you that the lock itself was the one a maintainer intended. That is what the signed bundle is for.
+When this module was first run, the pipeline used an earlier `python-314-minimal` pin, and the scan gate failed it:
 
-## Build, run, observe
+```text
+| clavis: fixable Important or Critical CVE |   HIGH   |      X       | ... | - Fixable CVE-2026-154739 (CVSS 7.8) (severity Important) found in component 'sqlite-libs' (version 3.46.1-7.el10_3), resolved by version 0:3.46.1-8.el10_3 |
+ERROR:	failed policies found: 2 policies violated that are failing the check
+```
 
-With no internal mirror, you can still observe the mechanics. Verify a bundle you assemble by hand:
+`emit-image` was skipped, so Chains signed nothing. The fix was the loop this tutorial is about, run by hand: a newer `python-314-minimal` carried `sqlite-libs-3.46.1-8`. The new digest went into the `Containerfile`, the `Build`'s approved list and `docs/SURVEY.md`. Then came a new bundle, the gate, a publish and a passing run. A base-image fix crosses the air gap the same way a source change does. The Central side matches against the vulnerability database uploaded offline in [Bootstrap the platform]({{ '/docs/bootstrap-the-platform/' | relative_url }}), so a result is as current as that upload.
+
+## Step 7: Verify the signature and provenance
 
 ```bash
-mkdir bundle && cd bundle
-printf 'example' > file.txt && sha256sum file.txt > SHA256SUMS
-openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out low.key
-openssl pkey -in low.key -pubout -out low.pub
-openssl dgst -sha256 -sign low.key -out SHA256SUMS.sig SHA256SUMS
-cd .. && transfer/verify-bundle.sh bundle bundle/low.pub
+digest=$(oc get pipelinerun "$pr" -n clavis-highside -o jsonpath='{.status.results[?(@.name=="IMAGE_DIGEST")].value}')
+PIPELINE=clavis-python "$CLAVIS_HOME/clavis-gitops/infrastructure/verify-signing.sh" \
+  "clavis-highside/clavis-python@$digest" | tail -3
 ```
 
-Change a byte in `file.txt` and run the script again; it must fail at the checksum step. Edit `SHA256SUMS` instead and it must fail at the signature step. Both failures are the behavior the real gate needs.
+Expected output:
 
-For the build itself, `scripts/build-airgap.sh https://pypi.internal.example/flat/` on a host with the mirror configured runs the production path.
+```text
+PASS  cosign verify --key                                      (verified)
+PASS  provenance from a gated clavis-python run                (gated)
+PASS  a different key is rejected                              (mismatch)
+```
 
-## What you learned
+The same key that signs the Java image signs this one, and the provenance names a `clavis-python` run in which the SBOM, the scan gate and `emit-image` succeeded. The SBOM sits beside the image as `clavis-python:sha256-<hex>.sbom`, in CycloneDX.
 
-- A production build is defined by its inputs: images by digest, wheels and sdists by hash, crates by cargo checksum, all from internal mirrors.
-- `--no-index` removes the public source and `--require-hashes` rejects any substitute, so the lock file becomes the allow-list.
-- One `Containerfile` serves both modes through the `AIRGAP` argument; `build-inputs/` is named to survive gitignore.
-- The transfer gate is a stub: the design is written down and an ingest-verification skeleton exists, but the tooling that builds and loads bundles does not.
+## Try it: tamper with a bundle
 
-The next part moves to the supply-chain controls themselves, starting with the SBOM.
+Copy the bundle, change one byte of one wheel, and ingest the copy:
+
+```bash
+cp -r "$work/bundle" "$work/tampered"
+printf 'x' >> "$work/tampered/wheels/$(ls "$work/tampered/wheels" | grep '^fastapi')"
+transfer/ingest-bundle.sh "$work/tampered" "$CLAVIS_HOME/transfer-key/transfer-key.pub.pem" "$work/tampered-out"
+ls "$work/tampered-out"
+```
+
+Expected output (paths differ):
+
+```text
+Verifying signature over SHA256SUMS ...
+Checking listed paths ...
+Checking the bundle holds exactly the listed files ...
+Verifying 218 checksums ...
+wheels/fastapi-0.168.1-py3-none-any.whl: FAILED
+sha256sum: WARNING: 1 computed checksum did NOT match
+REJECTED: checksum mismatch
+ls: cannot access '/tmp/.../tampered-out': No such file or directory
+```
+
+The signature still verifies, because `SHA256SUMS` is untouched; the checksum catches the change, and nothing is unpacked. Add an unlisted file instead, or re-sign `SHA256SUMS` with a key of your own, and the gate rejects the bundle at the completeness or the signature check. `tests/test_transfer.sh` runs these cases and more on every CI run.
+
+## Checkpoint
+
+```bash
+oc get pipelinerun -n clavis-highside \
+  -o 'custom-columns=NAME:.metadata.name,REASON:.status.conditions[0].reason,SIGNED:.metadata.annotations.chains\.tekton\.dev/signed'
+```
+
+Expected output: one line per run, with `Succeeded` for yours (names differ):
+
+```text
+NAME                  REASON      SIGNED
+clavis-python-vx6xj   Succeeded   true
+```
+
+`SIGNED` is Chains' annotation on the PipelineRun: it records that Chains wrote the run's provenance, which it does for failed runs too. The image signature is a separate matter. Only a run that passed the gate produces `IMAGE_URL` and `IMAGE_DIGEST`, so only its image is signed; in the author's history the gate-stopped run from the section above shows `Failed` here and has no signed image. Delivery takes the signed digests from both lanes into `clavis-apps` next.
 
 ## For deeper coverage
 
-- uv documentation on lock files, `uv export`, and `uv pip install` options.
-- pip documentation on hash-checking mode, which defines `--require-hashes`.
-- Cargo documentation on source replacement and `cargo vendor`.
-- Red Hat documentation on `oc mirror` v2 and on `registries.conf` mirror entries.
+- The uv documentation on `uv export`, `uv pip install` and hash-checking with `--require-hashes`.
+- The Cargo documentation on source replacement and `cargo vendor`.
+- The containers-registries.conf(5) man page, on mirrors and `pull-from-mirror`.
+- The buildah documentation, on chroot isolation and `--network`.
+- The Shipwright documentation (shipwright.io), on OCI artifact sources.
+- unshare(1) and user_namespaces(7), on identity maps in a new user namespace.
