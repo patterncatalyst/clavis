@@ -38,8 +38,8 @@ Expected output:
 ```text
 clavis-java/Containerfile:FROM registry.access.redhat.com/ubi10/openjdk-25:1.24@sha256:9b2952a5c28173a7017aeeb
 clavis-java/Containerfile:FROM registry.access.redhat.com/ubi10/openjdk-25-runtime:1.24@sha256:21c2251e4f3a405
-clavis-python/Containerfile:FROM registry.access.redhat.com/ubi10/ubi@sha256:7494c76b006644073236523ae5c1f5fb4
-clavis-python/Containerfile:FROM registry.access.redhat.com/ubi10/python-314-minimal@sha256:a855d75519bd86810b
+clavis-python/Containerfile:FROM registry.access.redhat.com/ubi10/ubi@sha256:ed981255cbea5a1bab30f599846805f28
+clavis-python/Containerfile:FROM registry.access.redhat.com/ubi10/python-314-minimal@sha256:8503e24454194aafb2
 ```
 
 Each lane builds in a fuller image and runs in a smaller one: Java builds on `openjdk-25` and runs on `openjdk-25-runtime`; Python builds on `ubi` and runs on `python-314-minimal`. Every line ends in `@sha256:`, so the registry resolves the digest and ignores the tag. The Java lines keep the tag `1.24` in front of the digest as a hint: it tells a reader, and the Renovate configuration in `clavis-java/renovate.json`, which release stream the pin follows. The Python lines have no tag, so Renovate's regex does not match them and their pins are bumped by hand for now. Each repo's `docs/SURVEY.md` records the same pins with their full digests.
@@ -117,7 +117,7 @@ Expected output:
       2 registry.access.redhat.com/ubi10/ubi-minimal:10.3@sha256:
       2 registry.redhat.io/advanced-cluster-security/rhacs-roxctl-rhel9@sha256:
       4 registry.redhat.io/openshift4/ose-cli-rhel9@sha256:
-      1 clavis-tools/oras
+      2 clavis-tools/oras
       2 clavis-tools/syft
 ```
 

@@ -35,11 +35,12 @@ read the site, run the modules, present the deck.
 
 ## Status
 
-- Modules 3 to 11 (platform bootstrap, the Java lane, SBOM, scan gate, Chains
-  signing, signed-only admission, the FastAPI image) were run on OpenShift
-  Local 4.22.14, and each module quotes the recorded output.
-- The offline Python build on the cluster, delivery with Argo CD and Argo
-  Rollouts, and closing the loop with a re-scan are still being written.
+- Modules 3 to 12 (platform bootstrap, the Java lane, SBOM, scan gate, Chains
+  signing, signed-only admission, the FastAPI image, the air-gapped Python
+  build) were run on OpenShift Local 4.22.14, and each module quotes the
+  recorded output.
+- Delivery with Argo CD and Argo Rollouts, and closing the loop with a
+  re-scan, are still being written.
 - The walkthrough demo scripts have not been run end to end.
 - The Lightwell appendix is an integration design; it has not been run against
   the Lightwell repositories.

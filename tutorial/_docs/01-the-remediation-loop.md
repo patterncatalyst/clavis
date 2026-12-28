@@ -53,7 +53,7 @@ The modules point at files in these repos by path rather than copying code into 
 
 The repo boundaries are not tidiness. Each one marks a place where trust changes.
 
-**Connected versus air-gapped.** `clavis-java` pulls from public sources and is updated by a dependency bot. `clavis-python` can only pull from an internal mirror whose contents were verified on the way in. Keeping them as separate repos means the high-side repo never has a dependency on anything the high side cannot reach. A monorepo would blur which inputs are allowed where.
+**Connected versus air-gapped.** `clavis-java` pulls from public sources and is updated by a dependency bot. `clavis-python` builds only from inputs that were verified on the way in. Keeping them as separate repos means the high-side repo never has a dependency on anything the high side cannot reach. A monorepo would blur which inputs are allowed where.
 
 **Source versus desired state.** Application source lives in the two build repos. What should be running lives in `clavis-gitops`. A commit there is both the deployment and the audit record. Keeping these apart means a source change does not deploy itself, and a deployment change always leaves a reviewable commit.
 

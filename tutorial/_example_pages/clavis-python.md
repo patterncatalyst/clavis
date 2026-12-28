@@ -17,8 +17,8 @@ https://github.com/patterncatalyst/clavis-python
 |---|---|
 | `src/clavis_python/` | A FastAPI app with `/health`, `/crypto-selftest`, and `/tls-selftest`. |
 | `Containerfile` | A UBI-only multi-stage build. The `cryptography` package is built from source against the system OpenSSL. |
-| `build-inputs/` | Hash-pinned build tools and an air-gap cargo configuration. |
-| `transfer/` | A verified-transfer gate stub for the hand-off across the gap. The full tooling comes later. |
+| `build-inputs/` | Hash-pinned build tools, the build-stage RPM list, and an air-gap cargo configuration. |
+| `transfer/` | The transfer gate: build a signed bundle on the low side, verify and unpack it on the high side, publish it to the cluster. |
 | `shipwright/`, `tekton/` | Build and pipeline manifests for the air-gapped lane. |
 | `deploy/base/` | A Kustomize base with the image referenced by digest. |
 | `docs/` | `AIR-GAP.md`, `FIPS.md`, `OBSERVABILITY.md`, and `SURVEY.md` (the pinned versions). |

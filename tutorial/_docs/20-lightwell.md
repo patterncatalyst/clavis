@@ -316,7 +316,7 @@ which already runs on the low side with network access, downloads exactly the
 hashed files `uv.lock` names, using the same variables. From there the remediated
 wheel is an ordinary input: it goes into the bundle with `SHA256SUMS` and a
 detached signature, the transfer gate checks the signature and every checksum,
-and the high side installs it from the internal mirror with `--no-index
+and the high side installs it from the verified bundle with `--no-index
 --require-hashes`. The Python high side never talks to Lightwell and never
 holds the credential.
 
@@ -452,8 +452,8 @@ entry on a low-side Renovate run only, never in the repository's
 
 No. The Lightwell documentation covers putting Nexus or Artifactory in front
 of the repositories, but the build tools also talk to the repositories directly. Maven reads from more than
-one repository natively, and the Python lane already has its own repository:
-the curated mirror on the high side. A repository manager helps in
+one repository natively, and the Python lane already carries its own inputs:
+the signed transfer bundle, which holds every hashed wheel the lock names. A repository manager helps in
 production, where it holds the credential in one place, caches artifacts and
 gives every build one endpoint. The documentation recommends one for
 JavaScript applications that mix Lightwell and npm packages, to merge their
@@ -550,7 +550,7 @@ that covers the same ground and what differs.
 | 1. Verified base-image mirror | Verifies the published Hummingbird index, mirrors it with `oc-mirror`, re-verifies the internal digest | [Project Hummingbird: a smaller runtime base]({{ '/docs/hummingbird/' | relative_url }}) | clavis builds on UBI 10 and treats Hummingbird as a FIPS-conditional option |
 | 2. Dependency selection | Points Maven at an in-cluster Nexus proxy and pins the `.rhlw` coordinate from the OSV record | [Check the pins]({{ '/docs/check-the-pins/' | relative_url }}) | The clavis Java lane resolves from public Maven repositories; there is no proxy |
 | 3. Golden-path source | Records the base digest and library versions in a Gitea repository; merges a Renovate pull request | [Build the Quarkus image]({{ '/docs/build-the-quarkus-image/' | relative_url }}) | Both use Renovate; the workshop runs it live, clavis ships the configuration |
-| 4. Hermetic build | Forbid-list for public fetches, prefetched dependencies, an egress NetworkPolicy on the build pod, a CycloneDX SBOM | [Building with no network]({{ '/docs/transfer-gate-and-offline-build/' | relative_url }}), [SBOM with Syft]({{ '/docs/generate-the-sbom/' | relative_url }}) | clavis makes only the Python lane hermetic (`--no-index --require-hashes`); the Java lane writes SPDX SBOMs and the Python lane CycloneDX |
+| 4. Hermetic build | Forbid-list for public fetches, prefetched dependencies, an egress NetworkPolicy on the build pod, a CycloneDX SBOM | [Building with no network]({{ '/docs/transfer-gate-and-offline-build/' | relative_url }}), [SBOM with Syft]({{ '/docs/generate-the-sbom/' | relative_url }}) | clavis makes only the Python lane hermetic: every input arrives in a signed bundle and RUN steps have no network. The Java lane writes SPDX SBOMs and the Python lane CycloneDX |
 | 5. Signing and policy | Keyless signing with Trusted Artifact Signer, a Conforma policy check, then a key-based variant for disconnected verification | [Sign with Tekton Chains]({{ '/docs/sign-with-chains/' | relative_url }}), [Enforce signed-only admission]({{ '/docs/signed-only-admission/' | relative_url }}) | clavis signs with a key only, and RHACS enforces the signer at admission |
 | 6. GitOps promotion | Argo CD deploys the signed digest to stage, then promotes the same digest to production, with the signature verified at admission | Argo CD delivery by digest | Same pattern; clavis adds Argo Rollouts |
 | 7. Compliance evidence | Stores SBOMs and the OSV advisory in Trusted Profile Analyzer; reads the OpenVEX statement and ACS results | [The scan gate]({{ '/docs/scan-gate/' | relative_url }}), [The productized path: RHTAP and Konflux]({{ '/docs/productized-path/' | relative_url }}) | clavis keeps evidence as referrer tags in the registry and has no VEX step |
@@ -568,17 +568,16 @@ and its transfer gate exercise the disconnected side.
 
 ### Where clavis goes further
 
-{% include excalidraw.html file="lightwell-beyond-workshop" alt="Three columns. Workshop only: keyless signing with Trusted Artifact Signer and Rekor, a Conforma policy check, Trusted Profile Analyzer evidence, a verified base-image mirror, and a hermetic Java build. Both: pinned dependencies, an SBOM per image, a signed image by digest, Renovate configuration, and Argo CD by digest. clavis adds: an air-gapped Python lane with a stub transfer gate, FIPS constraints, a scan gate that fails the build, RHACS at admission with a guarded break-glass, offline vulnerability data, and a loop designed to close on the running digest." caption="Figure A.13: What the workshop covers, what both cover, and what clavis adds" %}
+{% include excalidraw.html file="lightwell-beyond-workshop" alt="Three columns. Workshop only: keyless signing with Trusted Artifact Signer and Rekor, a Conforma policy check, Trusted Profile Analyzer evidence, a verified base-image mirror, and a hermetic Java build. Both: pinned dependencies, an SBOM per image, a signed image by digest, Renovate configuration, and Argo CD by digest. clavis adds: an air-gapped Python lane behind a signed transfer gate, FIPS constraints, a scan gate that fails the build, RHACS at admission with a guarded break-glass, offline vulnerability data, and a loop designed to close on the running digest." caption="Figure A.13: What the workshop covers, what both cover, and what clavis adds" %}
 
 The workshop proves the supply chain on one connected cluster. clavis carries
 the same ideas into the environments that make remediation hard: a FIPS
 cluster and an air gap.
 
 - **An air-gapped second lane.** The Python lane builds on the high side with
-  no network. Dependencies are curated on the low side, cross a transfer gate,
-  and install with `--no-index --require-hashes`. The offline install is real;
-  the gate that verifies bundles is designed, and the repository ships a stub
-  for it today. See
+  no network. Every input is collected on the low side into one signed bundle,
+  the transfer gate verifies the whole bundle before anything is unpacked, and
+  the build's RUN steps run with no network at all. See
   [Building with no network]({{ '/docs/transfer-gate-and-offline-build/' | relative_url }}).
 - **FIPS constraints in the build.** Images build from UBI, crypto wheels
   compile against the system OpenSSL, application code avoids non-approved
@@ -613,7 +612,7 @@ cluster and an air gap.
 | Policy | Conforma in the pipeline; signature checked at admission | RHACS scan gate in the pipeline; RHACS checks the key-based signer at admission |
 | Evidence | Trusted Profile Analyzer, with OSV and OpenVEX | SBOM and signatures as referrer tags in the registry |
 | SBOM format | CycloneDX | SPDX in the Java lane, CycloneDX in the Python lane |
-| Dependencies | In-cluster Nexus proxy | Maven reads repositories directly; Python uses the curated mirror |
+| Dependencies | In-cluster Nexus proxy | Maven reads repositories directly; Python reads the signed transfer bundle |
 
 The workshop covers ground clavis leaves out, among it keyless signing,
 Conforma policy, Trusted Profile Analyzer with a VEX step, a verified
