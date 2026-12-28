@@ -111,13 +111,13 @@ context: /tmp/clavis-m12b.jwrE/ingest/context
   50 rpms, 53 wheels and sdists, 33 crates
 ```
 
-`ingest-bundle.sh` first copies the bundle into `$work/ingest/bundle`, a directory only you can write, and checks that copy. Every later step, including `publish.sh`, reads the copy, so a file swapped on the transfer media after the check never reaches the build.
+`ingest-bundle.sh` first copies the bundle into `$work/ingest/bundle`, a directory only you can write, and checks that copy. It resolves the public key's path before it looks inside the bundle, so a key file shipped in the bundle cannot stand in for yours. Every later step, including `publish.sh`, reads the copy, so a file swapped on the transfer media after the check never reaches the build.
 
 The order of the checks matters. The signature is checked first, because an attacker who can edit `SHA256SUMS` can make any file pass its checksum. Each listed path must be a plain relative path, so a signed `../` line cannot point outside the bundle. The bundle must hold exactly the listed files, because `sha256sum --check` ignores a file nobody listed. Only then are the checksums compared, and `bundle.json` must name the key that signed it. Ingest also refuses archive members that are links, setuid files or that leave their directory, and unpacks nothing unless every check passes.
 
 Ingest records the bundle it accepted in `~/.local/state/clavis-transfer/last-accepted`. A different bundle created earlier is refused, so an old bundle that still carries a valid signature, and pins inputs since found vulnerable, cannot be replayed. The same bundle may be ingested again.
 
-The result is a build context: the source tree with `airgap/rpms`, `airgap/wheels` and `airgap/vendor` filled in, and `$work/ingest/.verified`, which holds the hash of `SHA256SUMS` and of the unpacked context.
+The result is a build context: the source tree with `airgap/rpms`, `airgap/wheels` and `airgap/vendor` filled in, and `$work/ingest/.verified`, which names the accepted `SHA256SUMS`.
 
 ## Step 4: Publish the inputs to the cluster
 
@@ -132,12 +132,12 @@ Expected output:
 image-registry.openshift-image-registry.svc:5000/clavis-transfer/ubi10-ubi@sha256:ed981255cbea5a1bab30f599846805f28e16c15eb56a8c3d780978cf2fa0c552  (from registry.access.redhat.com/ubi10/ubi@sha256:ed981255cbea5a1bab30f599846805f28e16c15eb56a8c3d780978cf2fa0c552)
 image-registry.openshift-image-registry.svc:5000/clavis-transfer/ubi10-python-314-minimal@sha256:8503e24454194aafb23003a8f6898b8a93cca93f9bcb4fb5324d47918057f3f3  (from registry.access.redhat.com/ubi10/python-314-minimal@sha256:8503e24454194aafb23003a8f6898b8a93cca93f9bcb4fb5324d47918057f3f3)
 == source bundle
-image-registry.openshift-image-registry.svc:5000/clavis-transfer/clavis-python-source@sha256:723d7ca01c4dcdf291d9b0f663513834f18699922889bf7df319c38c156e4e88  (commit bf1c6b314606252d5ebe4dc60d60bcf274002ce6, tagged ingested)
+image-registry.openshift-image-registry.svc:5000/clavis-transfer/clavis-python-source@sha256:49b8b35878b5dee7dce2245d2612891149facf191701a71330552e811696ca2d  (commit bf1c6b314606252d5ebe4dc60d60bcf274002ce6, tagged ingested)
 == PyPI mirror
 53 files in the mirror
 ```
 
-`publish.sh` verifies the copy again and refuses to run if it, or the context, no longer matches `.verified`. It also checks that each image directory holds the digest `bundle.json` claims. The mirrored digests equal the public ones: `skopeo copy --all --preserve-digests` keeps every manifest byte. The context becomes an OCI image tagged `ingested`, which the `Build` names as its source. The wheels also go to the PyPI mirror, a browsable index for high-side developers; the build does not use it.
+`publish.sh` verifies the copy again, refuses to run unless it is the bundle ingest accepted last, and unpacks the context afresh from it, so nothing edited in `$work/ingest` after ingest reaches the image. It also checks that each image directory holds the digest `bundle.json` claims. The mirrored digests equal the public ones: `skopeo copy --all --preserve-digests` keeps every manifest byte. The context becomes an OCI image tagged `ingested`, which the `Build` names as its source. The wheels also go to the PyPI mirror, a browsable index for high-side developers; the build does not use it.
 
 `clavis-transfer` is a separate namespace for a reason. The build identity, `clavis-builder`, pushes its output to `clavis-highside`, so inputs kept there could be overwritten by a build. In `clavis-transfer` it may only pull. `infrastructure/verify-airgap.sh` checks both halves:
 
@@ -175,7 +175,7 @@ The base-image gate is unchanged: it pulls only the `Build`'s `approved-base-ima
 ```bash
 unshare --user --net --mount --map-users=0:0:65536 --map-groups=0:0:65536 -- \
   bash -euo pipefail -c '
-    for d in $CLAVIS_HIDE; do
+    for d in $CLAVIS_HIDE /workspace/shp-*; do
       if [[ -d $d ]]; then mount -t tmpfs -o size=64k,mode=0700 clavis-hidden "$d"; fi
     done
     exec buildah --storage-driver="$STORAGE_DRIVER" build --pull=never \
@@ -187,7 +187,7 @@ unshare --user --net --mount --map-users=0:0:65536 --map-groups=0:0:65536 -- \
 
 The identity map keeps root as root and every file owner's ID unchanged. The new network namespace holds only a loopback device, so a RUN step cannot reach the mirror, the registry or DNS. `tests/test_base_gate.sh` includes a RUN step that fails if it can connect out; removing the `unshare` makes that case fail.
 
-**RUN steps hold no secret.** The build runs `cryptography`'s and `cffi`'s build scripts and every crate's `build.rs` as root. The build step has no registry credential, and inside its mount namespace an empty tmpfs covers each path where the pod holds one (`CLAVIS_HIDE`: the service account token, Tekton's copied credentials, Shipwright's pull secret). buildah also drops `CAP_SYS_PTRACE` for RUN steps, so they cannot read another process's root or environment; the cover is for a step that escapes its chroot. The run below shows the split:
+**RUN steps hold no secret.** The build runs `cryptography`'s and `cffi`'s build scripts and every crate's `build.rs` as root. The build step has no registry credential, and inside its mount namespace an empty tmpfs covers each path where the pod holds one (`CLAVIS_HIDE` and `/workspace/shp-*`: the service account token, Tekton's copied credentials, any secret Shipwright mounts). buildah also drops `CAP_SYS_PTRACE` for RUN steps, so they cannot read another process's root or environment; the cover is for a step that escapes its chroot. The run below shows the split:
 
 ```text
 step-source-default: auth=false env=0
@@ -224,17 +224,17 @@ Results
 
  NAME           VALUE
  IMAGE_URL      image-registry.openshift-image-registry.svc:5000/clavis-highside/clavis-python
- IMAGE_DIGEST   sha256:c2132841ac7ba3c13183b441b0b2c5be7541c6ac50cf80176baa701cde400ab4
+ IMAGE_DIGEST   sha256:84ea24ae4c56ae16f03d143432e5364e623aee0e6ebf74fe340c630aaa1a737d
 
 Workspaces
 Taskruns
 
  NAME                                  TASK NAME         STARTED          DURATION   STATUS
- clavis-python-vx6xj-emit-image        emit-image        7 seconds ago    6s         Succeeded
- clavis-python-vx6xj-scan-gate         scan-gate         18 seconds ago   11s        Succeeded
- clavis-python-vx6xj-syft-sbom         syft-sbom         27 seconds ago   9s         Succeeded
- clavis-python-vx6xj-await-buildrun    await-buildrun    2 minutes ago    1m38s      Succeeded
- clavis-python-vx6xj-create-buildrun   create-buildrun   2 minutes ago    5s         Succeeded
+ clavis-python-qhxzs-emit-image        emit-image        5 seconds ago    5s         Succeeded
+ clavis-python-qhxzs-scan-gate         scan-gate         15 seconds ago   10s        Succeeded
+ clavis-python-qhxzs-syft-sbom         syft-sbom         25 seconds ago   10s        Succeeded
+ clavis-python-qhxzs-await-buildrun    await-buildrun    2 minutes ago    1m48s      Succeeded
+ clavis-python-qhxzs-create-buildrun   create-buildrun   2 minutes ago    6s         Succeeded
 ```
 
 The build log shows the offline path: `dnf` ends with `Complete!` from the bundled RPMs, cargo compiles 40 crates from the vendored tree, and `cryptography` builds from its sdist into `cryptography-51.0.1-cp314-abi3-linux_x86_64.whl`. The build TaskRun records which source bundle it built:
@@ -246,7 +246,7 @@ oc get taskrun -n clavis-highside -l "buildrun.shipwright.io/name=$(oc get build
 ```
 
 ```text
-sha256:723d7ca01c4dcdf291d9b0f663513834f18699922889bf7df319c38c156e4e88
+sha256:49b8b35878b5dee7dce2245d2612891149facf191701a71330552e811696ca2d
 ```
 
 That is the digest `publish.sh` printed in Step 4.
@@ -317,7 +317,7 @@ Expected output: one line per run, with `Succeeded` for yours (names differ):
 
 ```text
 NAME                  REASON      SIGNED
-clavis-python-vx6xj   Succeeded   true
+clavis-python-qhxzs   Succeeded   true
 ```
 
 `SIGNED` is Chains' annotation on the PipelineRun: it records that Chains wrote the run's provenance, which it does for failed runs too. The image signature is a separate matter. Only a run that passed the gate produces `IMAGE_URL` and `IMAGE_DIGEST`, so only its image is signed; in the author's history the gate-stopped run from the section above shows `Failed` here and has no signed image. Delivery takes the signed digests from both lanes into `clavis-apps` next.
