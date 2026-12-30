@@ -72,9 +72,12 @@ signed_digest() {  # <namespace>: IMAGE_DIGEST of the newest Succeeded PipelineR
     -o jsonpath='{range .items[?(@.status.conditions[0].reason=="Succeeded")]}{.status.results[?(@.name=="IMAGE_DIGEST")].value}{"\n"}{end}' | tail -1
 }
 java=$(signed_digest clavis); python=$(signed_digest clavis-highside)
-[ -n "$java" ] && [ -n "$python" ] || echo "no signed digest yet: finish the transfer gate module first"
-sed -i "s|clavis/clavis-java@sha256:[0-9a-f]\{64\}|clavis/clavis-java@$java|" argocd/applications/clavis-java.yaml
-sed -i "s|clavis-highside/clavis-python@sha256:[0-9a-f]\{64\}|clavis-highside/clavis-python@$python|" argocd/applications/clavis-python.yaml
+if [ -n "$java" ] && [ -n "$python" ]; then
+  sed -i "s|clavis/clavis-java@sha256:[0-9a-f]\{64\}|clavis/clavis-java@$java|" argocd/applications/clavis-java.yaml
+  sed -i "s|clavis-highside/clavis-python@sha256:[0-9a-f]\{64\}|clavis-highside/clavis-python@$python|" argocd/applications/clavis-python.yaml
+else
+  echo "no signed digest yet: finish the transfer gate module first"
+fi
 grep -h -- '- clavis-' argocd/applications/*.yaml
 git commit -qam "deliver both lanes' signed digests"
 ```
@@ -155,7 +158,8 @@ The same commit builds to a new digest, because each build applies the errata of
 {% raw %}
 ```bash
 digest=$(signed_digest clavis)
-sed -i "s|clavis/clavis-java@sha256:[0-9a-f]\{64\}|clavis/clavis-java@$digest|" argocd/applications/clavis-java.yaml
+[ -n "$digest" ] || echo "no signed digest: check the run from step 4"
+[ -n "$digest" ] && sed -i "s|clavis/clavis-java@sha256:[0-9a-f]\{64\}|clavis/clavis-java@$digest|" argocd/applications/clavis-java.yaml
 git commit -qam "promote clavis-java ${digest:7:12}"
 oc apply -k argocd/
 sleep 60
@@ -274,7 +278,7 @@ NAME          SYNC     HEALTH    LAST-SYNC
 clavis-java   Synced   Healthy   Failed
 ```
 
-The revert puts the signed digest back in git, and the Application is in sync again at once because the cluster never left it. The `if` ends the failed sync. An automated sync keeps the source it started with, image included, and retries it when it fails (five times on this version), so without this step Argo CD would keep resubmitting the unsigned digest (admission refusing each attempt) and hold off the next promotion until the retries ran out. Patching the phase to `Terminating` is what `argocd app terminate-op` does. Patch it only while the phase is `Running`: on a sync that has already ended, the phase stays stuck at `Terminating`.
+The revert puts the signed digest back in git, and the Application is in sync again at once because the cluster never left it. The `if` ends the failed sync. An automated sync keeps the source it started with, image included, and retries it when it fails, so without this step Argo CD would keep resubmitting the unsigned digest (admission refusing each attempt) and hold off the next promotion until the retries ran out. Patching the phase to `Terminating` is what `argocd app terminate-op` does. Patch it only while the phase is `Running`: on a sync that has already ended, the phase stays stuck at `Terminating`.
 
 ## Try it: abort a canary
 

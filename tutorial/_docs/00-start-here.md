@@ -165,29 +165,29 @@ Every tool reports `OK`, the OpenShift Local settings match step 2, and the clus
 
 ```text
 == tools
-crc      OK       CRC version: 2.65.0+e202c0
-oc       OK       Client Version: 4.22.14
-tkn      OK       Client version: 0.31.1
-cosign   OK       GitVersion:    v3.0.6
-oras     OK       Version:        1.2.0
-roxctl   OK       5.0.2
-argocd   OK       argocd: v3.6.7+unknown
+crc                   OK       CRC version: 2.65.0+e202c0
+oc                    OK       Client Version: 4.22.14
+tkn                   OK       Client version: 0.31.1
+cosign                OK       GitVersion:    v3.0.6
+oras                  OK       Version:        1.2.0
+roxctl                OK       5.0.2
+argocd                OK       argocd: v3.6.7+unknown
 kubectl-argo-rollouts OK       kubectl-argo-rollouts: v1.11.0+4087e5c
-skopeo   OK       skopeo version 1.25.1 commit: 849f8f0f9443e56435f4302f81ccadcf6a56da21
-podman   OK       podman version 6.2.1
-uv       OK       uv 0.13.1 (x86_64-unknown-linux-gnu)
-jq       OK       jq-1.8.2
-git      OK       git version 2.56.1
+skopeo                OK       skopeo version 1.25.1 commit: 849f8f0f9443e56435f4302f81ccadcf6a56da21
+podman                OK       podman version 6.2.1
+uv                    OK       uv 0.13.1 (x86_64-unknown-linux-gnu)
+jq                    OK       jq-1.8.2
+git                   OK       git version 2.56.1
 == host
-cpus              22
+cpus                           22
 == OpenShift Local settings
-cpus              12
-memory            32768
-disk-size          100
-bundle            crc_libvirt_4.22.14_amd64.crcbundle
+cpus                           12
+memory                         32768
+disk-size                      100
+bundle                         crc_libvirt_4.22.14_amd64.crcbundle
 == cluster
-user     OK       kubeadmin
-version  OK       4.22.14
+user                  OK       kubeadmin
+version               OK       4.22.14
 ```
 
 The `oc` line reads 4.22.14 because `crc oc-env` put the cluster's own client first on your `PATH`. Your `cpus` under host is your workstation's thread count.

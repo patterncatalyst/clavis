@@ -7,7 +7,7 @@
 set -uo pipefail
 
 missing=0
-row() { printf '%-8s %-8s %s\n' "$1" "$2" "$3"; }
+row() { printf '%-21s %-8s %s\n' "$1" "$2" "$3"; }
 need() {  # <tool> <command that prints its version>
     local tool=$1; shift
     if ! command -v "$tool" >/dev/null 2>&1; then
