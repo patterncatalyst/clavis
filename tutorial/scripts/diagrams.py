@@ -592,6 +592,32 @@ def airgap_transfer_gate():
     g.emit("airgap-transfer-gate", W, H, bands=bands, nodes=nodes, edges=edges)
 
 
+def delivery_path():
+    bands = [
+        {"x": 20, "y": 40, "w": 320, "h": 380, "label": "clavis-gitops (your clone)", "fill": "#fafafa"},
+        {"x": 420, "y": 40, "w": 320, "h": 380, "label": "clavis-delivery", "fill": "#fafafa"},
+        {"x": 820, "y": 40, "w": 360, "h": 380, "label": "clavis-apps", "fill": "#fafafa"},
+    ]
+    nodes = [
+        {"x": 40, "y": 90, "w": 280, "h": 80, "style": "box", "lines": ["applications/clavis-java.yaml", "lane commit + signed digest"]},
+        {"x": 40, "y": 290, "w": 280, "h": 80, "style": "muted", "lines": ["git revert", "is the rollback"]},
+        {"x": 440, "y": 90, "w": 280, "h": 80, "style": "ink", "lines": ["Argo CD instance clavis", "syncs each Application"]},
+        {"x": 440, "y": 290, "w": 280, "h": 80, "style": "ink", "lines": ["Argo Rollouts controller", "runs the canary"]},
+        {"x": 840, "y": 70, "w": 320, "h": 70, "style": "muted", "lines": ["RHACS admission", "signed by the Chains key?"]},
+        {"x": 840, "y": 190, "w": 320, "h": 70, "style": "box", "lines": ["Deployment", "pod template, 0 replicas"]},
+        {"x": 840, "y": 310, "w": 320, "h": 80, "style": "accent", "lines": ["Rollout canary", "50%, pause, promote, 100%"]},
+    ]
+    edges = [
+        {"x1": 320, "y1": 130, "x2": 440, "y2": 130, "label": "oc apply -k"},
+        {"x1": 180, "y1": 290, "x2": 180, "y2": 170, "label": "revert commit"},
+        {"x1": 720, "y1": 150, "x2": 840, "y2": 225, "label": "sync"},
+        {"x1": 720, "y1": 330, "x2": 840, "y2": 350, "label": "ReplicaSets"},
+        {"x1": 1000, "y1": 260, "x2": 1000, "y2": 310, "label": "template"},
+        {"x1": 720, "y1": 108, "x2": 840, "y2": 105, "label": "every write", "amber": True},
+    ]
+    g.emit("delivery-path", 1200, 440, bands=bands, nodes=nodes, edges=edges)
+
+
 SPECS = {
     "airgap-transfer-gate": airgap_transfer_gate,
     "lane-inputs": lane_inputs,
@@ -617,6 +643,7 @@ SPECS = {
     "lightwell-renovate": lightwell_renovate,
     "lightwell-beyond-workshop": lightwell_beyond_workshop,
     "hermetic-build-path": hermetic_build_path,
+    "delivery-path": delivery_path,
 }
 
 if __name__ == "__main__":

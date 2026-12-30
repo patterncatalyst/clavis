@@ -186,7 +186,7 @@ SIGNED_IMAGE="image-registry.openshift-image-registry.svc:5000/clavis/clavis-jav
   stackrox/verify-stackrox.sh
 ```
 
-All 16 result lines start with `PASS`: the 14 checks from module 3, plus the gate passing the signed image and admission admitting it. Leave `clavis-java` running in `clavis-apps`; a later module replaces this hand-made deployment with Argo CD.
+22 result lines start with `PASS`: the 19 checks from module 3, the gate passing the signed image, admission admitting it, and, now that a pod runs in `clavis-apps`, the check that a cluster admin outside `clavis-release-admins` cannot add an ephemeral container to it. One line still prints `SKIP` until [Deliver with Argo CD and Rollouts]({{ '/docs/deliver-with-argo/' | relative_url }}) applies the delivery controllers. Leave `clavis-java` running in `clavis-apps`; a later module replaces this hand-made deployment with Argo CD.
 
 ## For deeper coverage
 

@@ -150,17 +150,20 @@ Syft writes the SBOM, ORAS pushes it next to the image, and pypiserver runs the 
 ## Step 6: Apply the infrastructure
 
 ```bash
+oc apply --server-side --force-conflicts -f infrastructure/tektonconfig.yaml
 tools/with-tool-images.sh infrastructure/ | oc apply --server-side --force-conflicts -f -
 oc rollout status deploy/pypi-mirror -n clavis-highside --timeout=300s
 oc get pods -n clavis-highside
 oc patch configs.imageregistry.operator.openshift.io/cluster --type=merge -p '{"spec":{"defaultRoute":true}}'
 ```
 
-Expected output (the apply lists 32 objects; the middle is cut here, and your pod name and age differ):
+Expected output (the second apply lists 41 objects; the middle is cut here, and your pod name and age differ):
 
 ```text
+tektonconfig.operator.tekton.dev/config serverside-applied
 namespace/clavis serverside-applied
 namespace/clavis-apps serverside-applied
+namespace/clavis-delivery serverside-applied
 namespace/clavis-highside serverside-applied
 serviceaccount/clavis-builder serverside-applied
 ...
@@ -179,7 +182,7 @@ pypi-mirror-9d6f9c87d-ghrqh   1/1     Running   0          56m
 config.imageregistry.operator.openshift.io/cluster patched (no change)
 ```
 
-This creates the namespaces `clavis`, `clavis-highside` and `clavis-apps`, the high-side build identity, the PyPI mirror, the NetworkPolicies that cut `clavis-highside` off from the internet, the admission policies that hold the pipelines to their reviewed definitions, and the Tekton Chains settings. The manifests in git name `clavis-tools/pypiserver` without a digest. `with-tool-images.sh` adds the digest from step 5, after checking that a Succeeded BuildRun built it from this repository at the recorded commit, and refuses to render an image it has no digest for. Policy `clavis-tool-images-recorded` then refuses any pod in the lane namespaces that runs a `clavis-tools` image by a digest that is not in the record. The last command turns on the internal registry's default route, which the SBOM, signing and admission modules use to read images from your workstation. OpenShift Local already has it on, so it reports no change; on another cluster it exposes the registry on the cluster's ingress.
+This creates the namespaces `clavis`, `clavis-highside`, `clavis-apps` and `clavis-delivery`, the high-side build identity, the PyPI mirror, the NetworkPolicies that cut `clavis-highside` off from the internet, the admission policies that hold the pipelines to their reviewed definitions and guard the two delivery namespaces, and the Tekton Chains settings. The TektonConfig goes first on its own: besides the Chains settings, it tells the Pipelines operator to leave `clavis-apps` and `clavis-delivery` alone, and that has to be in place before those namespaces exist, or the operator gives its `pipeline` ServiceAccount `edit` in them. [Deliver with Argo CD and Rollouts]({{ '/docs/deliver-with-argo/' | relative_url }}) explains why that matters. The manifests in git name `clavis-tools/pypiserver` without a digest. `with-tool-images.sh` adds the digest from step 5, after checking that a Succeeded BuildRun built it from this repository at the recorded commit, and refuses to render an image it has no digest for. Policy `clavis-tool-images-recorded` then refuses any pod in the lane namespaces that runs a `clavis-tools` image by a digest that is not in the record. The last command turns on the internal registry's default route, which the SBOM, signing and admission modules use to read images from your workstation. OpenShift Local already has it on, so it reports no change; on another cluster it exposes the registry on the cluster's ingress.
 
 ## Step 7: Create the signing key and registry credentials
 
@@ -282,15 +285,22 @@ infrastructure/verify-airgap.sh
 stackrox/verify-stackrox.sh
 ```
 
-Every result line starts with `PASS`: 23 lines from the first script, 15 from the second and 14 from the third. The end of the StackRox output:
+Every result line from the first two scripts starts with `PASS`: 23 lines and 15. The third prints 19 `PASS` lines and two `SKIP` lines; the skipped checks need the delivery controllers and a running workload, which later modules add. The end of the StackRox output:
 
 ```text
 PASS  image check: old UBI image with fixable CVEs               (fails)
 PASS  clavis-apps: image not signed by the Chains key            (denied)
 PASS  clavis-apps: break-glass from outside clavis-release-admins (denied,denied)
+PASS  clavis-apps: unsigned via clavis-delivery Argo CD          (rhacs)
+PASS  clavis-apps: unsigned via clavis-delivery Rollouts         (rhacs)
+PASS  clavis-apps: unsigned via openshift-gitops Argo CD         (vap)
+PASS  clavis-delivery: who can read Secrets, exec, proxy or mint tokens (expected)
+PASS  clavis-delivery: applied, not requested as a project       (applied)
+SKIP  clavis-delivery: pod as argo-rollouts from outside release admins (argocd/ not applied yet)
+SKIP  clavis-apps: ephemeral container from outside release admins (no running pod in clavis-apps)
 ```
 
-`verify-tool-images.sh` makes 23 server-side dry runs: unrecorded tool images are refused in pods, Deployments, Tasks and StepActions, recorded digests are admitted, and only release admins can change the record. `verify-airgap.sh` starts probe pods to show that the high side reaches its mirror and the Kubernetes API but not `pypi.org` or anything outside the cluster, while the low side still can. The blocked probes print `curl: (28) Connection timed out` and `terminated (Error)` between the results; those are the expected outcome of a blocked connection. `verify-stackrox.sh` checks Central is offline and healthy, both policies are enforced, the scan-gate wiring is current in both build namespaces, and an old UBI image with fixable CVEs fails the gate.
+`verify-tool-images.sh` makes 23 server-side dry runs: unrecorded tool images are refused in pods, Deployments, Tasks and StepActions, recorded digests are admitted, and only release admins can change the record. `verify-airgap.sh` starts probe pods to show that the high side reaches its mirror and the Kubernetes API but not `pypi.org` or anything outside the cluster, while the low side still can. The blocked probes print `curl: (28) Connection timed out` and `terminated (Error)` between the results; those are the expected outcome of a blocked connection. `verify-stackrox.sh` checks Central is offline and healthy, both policies are enforced, the scan-gate wiring is current in both build namespaces, an old UBI image with fixable CVEs fails the gate, and admission in the delivery namespaces holds for the controllers that will deliver into them.
 
 After a bundle upload, Scanner V4 reloads its whole vulnerability store before it answers. On one OpenShift Local node that takes about half an hour, and until then the image check fails with `the matcher is not initialized`. Wait and run `verify-stackrox.sh` again. Any other failing check prints `FAIL` with its name and the result it got, and a script that cannot start prints an `ERROR:` line saying why; fix that step and run the check again.
 
