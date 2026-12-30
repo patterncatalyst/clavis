@@ -26,6 +26,7 @@ need cosign  sh -c 'cosign version 2>&1 | grep GitVersion'
 need oras    oras version
 need roxctl  roxctl version
 need argocd  argocd version --client --short
+need kubectl-argo-rollouts kubectl-argo-rollouts version --short
 need skopeo  skopeo --version
 need podman  podman --version
 need uv      uv --version

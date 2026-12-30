@@ -126,6 +126,7 @@ Install each tool below and make sure it is on your `PATH`. The version column i
 | `oras` | 1.2.0 | ORAS release on GitHub (oras-project/oras) |
 | `roxctl` | 5.0.2, exactly | `https://mirror.openshift.com/pub/rhacs/assets/5.0.2/bin/Linux/roxctl` (`Darwin` in place of `Linux` on macOS); it must match RHACS Central |
 | `argocd` | 3.6.7 | Argo CD release on GitHub (argoproj/argo-cd) |
+| `kubectl-argo-rollouts` | 1.11.0 | Argo Rollouts release on GitHub (argoproj/argo-rollouts); `oc argo rollouts` finds it on your `PATH` |
 | `skopeo`, `podman`, `jq`, `git` | distribution packages | `sudo dnf install skopeo podman jq git` on Fedora or RHEL |
 | `uv` | 0.13.1 | Your package manager, or the installer at astral.sh/uv |
 
@@ -171,6 +172,7 @@ cosign   OK       GitVersion:    v3.0.6
 oras     OK       Version:        1.2.0
 roxctl   OK       5.0.2
 argocd   OK       argocd: v3.6.7+unknown
+kubectl-argo-rollouts OK       kubectl-argo-rollouts: v1.11.0+4087e5c
 skopeo   OK       skopeo version 1.25.1 commit: 849f8f0f9443e56435f4302f81ccadcf6a56da21
 podman   OK       podman version 6.2.1
 uv       OK       uv 0.13.1 (x86_64-unknown-linux-gnu)

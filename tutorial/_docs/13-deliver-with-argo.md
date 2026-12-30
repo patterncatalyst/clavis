@@ -27,7 +27,7 @@ The admission policy from [Enforce signed-only admission]({{ '/docs/signed-only-
 
 ## Before you start
 
-Finish [The transfer gate and the offline build]({{ '/docs/transfer-gate-and-offline-build/' | relative_url }}); both lanes need a signed digest. The `clavis-java` Deployment you made by hand in module 10 is still running in `clavis-apps`. Run from the GitOps repo, in one shell for the whole module:
+Finish [The transfer gate and the offline build]({{ '/docs/transfer-gate-and-offline-build/' | relative_url }}); both lanes need a signed digest. The `clavis-java` Deployment you made by hand in module 10 is still running in `clavis-apps`. Run from the GitOps repo, in one shell for the whole module. The `oc argo rollouts` commands use the `kubectl-argo-rollouts` plugin from module 0:
 
 ```bash
 cd "$CLAVIS_HOME/clavis-gitops"
@@ -42,7 +42,7 @@ grep -A3 'steps:' ../clavis-java/deploy/rollout.yaml
 grep -E '^  replicas:' ../clavis-java/deploy/rollout.yaml ../clavis-java/deploy/deployment.yaml
 ```
 
-Expected output (the commit and digest are the author's):
+Expected output (your commit and digest differ):
 
 ```text
   namespace: clavis-delivery
@@ -63,7 +63,7 @@ In the lane repository, the Deployment is only a pod template with zero replicas
 
 ## Step 2: Write your signed digests into the Applications
 
-The digests in git are the author's and do not exist on your cluster. Take the newest signed digest from each lane:
+The digests in git were built on another cluster and do not exist on yours. Take the newest signed digest from each lane:
 
 {% raw %}
 ```bash
@@ -72,6 +72,7 @@ signed_digest() {  # <namespace>: IMAGE_DIGEST of the newest Succeeded PipelineR
     -o jsonpath='{range .items[?(@.status.conditions[0].reason=="Succeeded")]}{.status.results[?(@.name=="IMAGE_DIGEST")].value}{"\n"}{end}' | tail -1
 }
 java=$(signed_digest clavis); python=$(signed_digest clavis-highside)
+[ -n "$java" ] && [ -n "$python" ] || echo "no signed digest yet: finish the transfer gate module first"
 sed -i "s|clavis/clavis-java@sha256:[0-9a-f]\{64\}|clavis/clavis-java@$java|" argocd/applications/clavis-java.yaml
 sed -i "s|clavis-highside/clavis-python@sha256:[0-9a-f]\{64\}|clavis-highside/clavis-python@$python|" argocd/applications/clavis-python.yaml
 grep -h -- '- clavis-' argocd/applications/*.yaml
@@ -98,7 +99,7 @@ oc apply -k argocd/
 oc wait application/clavis-java application/clavis-python -n clavis-delivery \
   --for=jsonpath='{.status.health.status}'=Healthy --timeout=600s
 oc get pods -n clavis-delivery
-kubectl argo rollouts list rollouts -n clavis-apps
+oc argo rollouts list rollouts -n clavis-apps
 ```
 
 Expected output (abridged; names and ages differ):
@@ -158,7 +159,7 @@ sed -i "s|clavis/clavis-java@sha256:[0-9a-f]\{64\}|clavis/clavis-java@$digest|" 
 git commit -qam "promote clavis-java ${digest:7:12}"
 oc apply -k argocd/
 sleep 60
-kubectl argo rollouts get rollout clavis-java -n clavis-apps
+oc argo rollouts get rollout clavis-java -n clavis-apps
 ```
 {% endraw %}
 
@@ -194,8 +195,8 @@ Argo CD wrote the new digest into the Deployment's template. The Rollouts contro
 canary=$(oc get rollout clavis-java -n clavis-apps -o jsonpath='{.status.currentPodHash}')
 oc exec -n clavis-apps "$(oc get pod -n clavis-apps -l rollouts-pod-template-hash="$canary" -o name | head -1)" \
   -- curl -s localhost:8080/q/health/ready
-kubectl argo rollouts promote clavis-java -n clavis-apps
-kubectl argo rollouts status clavis-java -n clavis-apps --timeout 180s
+oc argo rollouts promote clavis-java -n clavis-apps
+oc argo rollouts status clavis-java -n clavis-apps --timeout 180s
 ```
 
 Expected output:
@@ -211,7 +212,7 @@ Progressing - old replicas are pending termination
 Healthy
 ```
 
-The pause is where the decision goes: here a readiness check on the canary pod, in practice whatever evidence the team trusts. `promote` moves past the pause to the last step, 100%, and the controller replaces the old pod. `status` returns once the Rollout is healthy; the author's took seven seconds.
+The pause is where the decision goes: here a readiness check on the canary pod, in practice whatever evidence the team trusts. `promote` moves past the pause to the last step, 100%, and the controller replaces the old pod. `status` returns once the Rollout is healthy, in a few seconds.
 
 ## Step 7: Promote the wrong digest
 
@@ -227,10 +228,10 @@ oc get application clavis-java -n clavis-delivery
 oc get application clavis-java -n clavis-delivery \
   -o jsonpath='{range .status.operationState.syncResult.resources[?(@.kind=="Deployment")]}{.status}: {.message}{"\n"}{end}' |
   grep -E 'SyncFailed|^Policy|signature'
-kubectl argo rollouts list rollouts -n clavis-apps
+oc argo rollouts list rollouts -n clavis-apps
 ```
 
-Expected output:
+Expected output (abridged):
 
 ```text
 application.argoproj.io/clavis-java configured
@@ -261,7 +262,7 @@ oc get application clavis-java -n clavis-delivery \
   -o 'custom-columns=NAME:.metadata.name,SYNC:.status.sync.status,HEALTH:.status.health.status,LAST-SYNC:.status.operationState.phase'
 ```
 
-Expected output (your commit differs):
+Expected output (abridged; your commit differs):
 
 ```text
 [main 8a6a7d2] Revert "promote clavis-java (wrong digest)"
@@ -273,7 +274,7 @@ NAME          SYNC     HEALTH    LAST-SYNC
 clavis-java   Synced   Healthy   Failed
 ```
 
-The revert puts the signed digest back in git, and the Application is in sync again at once because the cluster never left it. The `if` ends the failed sync. An automated sync keeps the source it started with, image included, and retries it up to five times, so without this step Argo CD would keep resubmitting the unsigned digest (admission refusing each attempt) and hold off the next promotion until the retries ran out. Patching the phase to `Terminating` is what `argocd app terminate-op` does. Patch it only while the phase is `Running`: on a sync that has already ended, the phase stays stuck at `Terminating`.
+The revert puts the signed digest back in git, and the Application is in sync again at once because the cluster never left it. The `if` ends the failed sync. An automated sync keeps the source it started with, image included, and retries it when it fails (five times on this version), so without this step Argo CD would keep resubmitting the unsigned digest (admission refusing each attempt) and hold off the next promotion until the retries ran out. Patching the phase to `Terminating` is what `argocd app terminate-op` does. Patch it only while the phase is `Running`: on a sync that has already ended, the phase stays stuck at `Terminating`.
 
 ## Try it: abort a canary
 
@@ -282,9 +283,9 @@ Promote the digest from step 2 again (`$java`, still set in this shell), then ab
 ```bash
 sed -i "s|clavis/clavis-java@sha256:[0-9a-f]\{64\}|clavis/clavis-java@$java|" argocd/applications/clavis-java.yaml
 git commit -qam "promote clavis-java (to abort)" && oc apply -k argocd/ && sleep 50
-kubectl argo rollouts abort clavis-java -n clavis-apps
+oc argo rollouts abort clavis-java -n clavis-apps
 git revert --no-edit HEAD && oc apply -k argocd/ && sleep 30
-kubectl argo rollouts status clavis-java -n clavis-apps --timeout 120s
+oc argo rollouts status clavis-java -n clavis-apps --timeout 120s
 ```
 
 Expected output (abridged):
@@ -296,7 +297,7 @@ application.argoproj.io/clavis-java configured
 Healthy
 ```
 
-`abort` scales the canary ReplicaSet to zero and sends all traffic to the stable one, and the Rollout reports `Degraded` until git agrees. Reverting the commit makes git match the stable digest again, and the Rollout returns to `Healthy`. An abort is the fast stop; the revert is what keeps Argo CD from trying the same digest again.
+`abort` scales the canary ReplicaSet to zero and sends all traffic to the stable one, and the Rollout reports `Degraded` until git agrees. Reverting the commit makes git match the stable digest again, and the Rollout returns to `Healthy`. An abort is the fast stop; the revert is what keeps Argo CD from trying the same digest again. The digest from step 2 is older than the one running since step 5, so this canary is a downgrade; Argo CD and the Rollout treat it like any other change, and the abort leaves every pod on the newer digest.
 
 ## Try it: which controllers admission checks
 
