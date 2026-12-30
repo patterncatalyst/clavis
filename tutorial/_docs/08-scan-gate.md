@@ -164,7 +164,7 @@ rm -rf -- "$work"
 "$CLAVIS_HOME/clavis-gitops/stackrox/verify-stackrox.sh"
 ```
 
-Expected output: the `imagestream ... deleted` line, then 14 result lines that all start with `PASS`, among them:
+Expected output: the `imagestream ... deleted` line, then 19 result lines that start with `PASS` and the two `SKIP` lines from module 3, among them:
 
 ```text
 PASS  fixable-CVE build gate                                     (enforced)

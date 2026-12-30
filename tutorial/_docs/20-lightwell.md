@@ -417,14 +417,15 @@ versions:
 1. The signed digest from the lane run goes into a pull request against
    `clavis-gitops`.
 2. Admission checks the trusted signer, exactly as for any other image.
-3. Argo CD syncs the change and Argo Rollouts runs the canary. A failed
-   analysis aborts the rollout and leaves the previous digest serving.
+3. Argo CD syncs the change and Argo Rollouts runs the canary, which pauses
+   for a decision. An abort leaves the previous digest serving, and reverting
+   the commit returns git to it.
 4. After promotion, RHACS re-scans the running digest. The loop closes for this
    CVE when the finding is gone from the running image, with the SBOM, the scan
    result, the signature and the commit as evidence.
 
-The delivery modules that walk Argo CD and Rollouts on the cluster are still
-being written; this step follows the same design.
+[Deliver with Argo CD and Rollouts]({{ '/docs/deliver-with-argo/' | relative_url }})
+walks steps 1 to 3 on the cluster; the re-scan in step 4 is still being written.
 
 ## Keeping the pin current
 

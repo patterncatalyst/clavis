@@ -7,7 +7,7 @@
 set -uo pipefail
 
 missing=0
-row() { printf '%-8s %-8s %s\n' "$1" "$2" "$3"; }
+row() { printf '%-21s %-8s %s\n' "$1" "$2" "$3"; }
 need() {  # <tool> <command that prints its version>
     local tool=$1; shift
     if ! command -v "$tool" >/dev/null 2>&1; then
@@ -26,6 +26,7 @@ need cosign  sh -c 'cosign version 2>&1 | grep GitVersion'
 need oras    oras version
 need roxctl  roxctl version
 need argocd  argocd version --client --short
+need kubectl-argo-rollouts kubectl-argo-rollouts version --short
 need skopeo  skopeo --version
 need podman  podman --version
 need uv      uv --version
