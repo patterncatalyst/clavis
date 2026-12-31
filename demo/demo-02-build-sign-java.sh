@@ -1,16 +1,15 @@
 #!/usr/bin/env bash
 # ============================================================
 # Demo 2: Build, scan, and sign the Java image
-# Runs the clavis-java pipeline and shows each task hand a
-# digest to the next, ending in a signature on the gated digest.
+# Runs the clavis-java pipeline on a pinned commit, follows the digest
+# from task to task, then verifies the Chains signature and provenance
+# and reads the SBOM stored beside the digest.
 #
-# Proves: CRC-provable. The pipeline order, the digest handoff,
-#   the Chains signature, and the SBOM stored beside the gated digest.
-# Status: the Java path (demos 01, 02 and 04) has been run piecewise on
-#   OpenShift Local 4.22.14, not yet end to end as one walkthrough. Read it
-#   without a cluster with --explain.
+# Proves: CRC-provable. Only a digest that passed the scan gate is
+#   reported, signed, and given provenance; the SBOM is named by it.
 #
 # Run: ./demo-02-build-sign-java.sh [--explain]
+#   CLAVIS_JAVA_SHA=<commit>  build this commit (default: clavis-java origin/main)
 # ============================================================
 set -euo pipefail
 
@@ -21,54 +20,77 @@ parse_args "$@"
 
 banner "DEMO 02: Build, scan, and sign clavis-java"
 status_note
-crc_provable "pipeline flow, signature, SBOM"
-echo
-
+crc_provable "pipeline, digest handoff, Chains signature, provenance, SBOM"
 require_crc
+session
 
-step 1 "Apply the Shipwright and Tekton resources"
-info "clavis-java carries the ClusterBuildStrategy, Build, Pipeline, Tasks and RBAC."
-run oc apply -k "$CLAVIS_HOME/clavis-java/shipwright"
-apply_with_tool_images "$CLAVIS_HOME/clavis-java/tekton"
-PROVES "the build and the pipeline are declarative cluster resources"
+step 1 "Apply the build and the pipeline"
+info "Shipwright builds the image; the Tekton pipeline wraps it with the SBOM, the scan gate and the digest handoff."
+apply_java() {
+    oc apply -k "$JAVA/shipwright/" | applied
+    "$GITOPS/tools/with-tool-images.sh" "$JAVA/tekton/" | oc apply -f - | applied
+}
+act apply_java
+PROVES "the build and the pipeline are cluster resources from git, with tool images by recorded digest"
 
-step 2 "Start the pipeline on a pinned commit"
-info "git-revision is a commit SHA, never a branch name, so the run is reproducible."
-RUN_ID="$(new_run_id)"
-run tkn pipeline start clavis-java-build -n "$CLAVIS_NS" \
-    --labels "$(run_label "$RUN_ID")" \
-    --use-param-defaults \
-    --param git-revision="${CLAVIS_JAVA_SHA:-<commit-sha>}" \
-    --param central-endpoint="$CLAVIS_CENTRAL_IN_CLUSTER" \
-    --workspace name=sbom,volumeClaimTemplateFile="$CLAVIS_HOME/clavis-java/tekton/sbom-pvc.yaml" \
-    --workspace name=dockerconfig,secret=clavis-registry-auth \
-    --showlog
-expect_run_succeeded "$CLAVIS_NS" "$RUN_ID" "the Java pipeline run"
-PR="$(run_name "$CLAVIS_NS" "$RUN_ID")"
-pause "Press Enter to walk through the task results"
-
-step 3 "Read the handoff between tasks"
-info "create-buildrun makes a BuildRun. await-buildrun waits and returns BUILT_REPO and BUILT_SHA."
-info "syft-sbom stores an SPDX SBOM under a tag derived from the digest. scan-gate runs roxctl image check and fails closed."
-info "emit-image runs last and is the only task that returns IMAGE_URL and IMAGE_DIGEST."
-run tkn pipelinerun describe "$PR" -n "$CLAVIS_NS"
-PROVES "only a digest that passed the gate is ever exposed for signing"
-
-step 4 "Confirm Tekton Chains signed that digest"
-info "Chains matches result names ending in IMAGE_URL / IMAGE_DIGEST. BUILT_REPO and BUILT_SHA are named to stay out of its reach."
-if [ "$EXPLAIN" = "1" ]; then
-    show "DIGEST=\$(oc get pipelinerun $PR -n $CLAVIS_NS -o jsonpath='{.status.results[?(@.name==\"IMAGE_DIGEST\")].value}')"
-else
-    DIGEST="$(oc get pipelinerun "$PR" -n "$CLAVIS_NS" -o jsonpath='{.status.results[?(@.name=="IMAGE_DIGEST")].value}')"
-    URL="$(oc get pipelinerun "$PR" -n "$CLAVIS_NS" -o jsonpath='{.status.results[?(@.name=="IMAGE_URL")].value}')"
+step 2 "Run the pipeline on a pinned commit"
+info "git-revision is a commit SHA, never a branch. The pipeline clones clavis-java from GitHub at that commit."
+if [ "$EXPLAIN" != "1" ]; then
+    if [ -z "${CLAVIS_JAVA_SHA:-}" ]; then
+        git -C "$JAVA" fetch -q origin main
+        CLAVIS_JAVA_SHA="$(git -C "$JAVA" rev-parse origin/main)"
+    fi
+    valid_sha "$CLAVIS_JAVA_SHA" CLAVIS_JAVA_SHA
 fi
-run cosign verify --key k8s://"${CLAVIS_CHAINS_NS:-openshift-pipelines}"/signing-secrets --insecure-ignore-tlog "${URL:-<IMAGE_URL>}@${DIGEST:-<IMAGE_DIGEST>}"
-PROVES "key-based signature verifies with no Rekor and no Fulcio"
+RUN_ID="$(new_run_id)"
+build() {
+    echo "commit $CLAVIS_JAVA_SHA"
+    java_build "$RUN_ID" "$CLAVIS_JAVA_SHA"
+}
+act build
+[ "$EXPLAIN" = "1" ] || expect_run_succeeded "$CLAVIS_NS" "$RUN_ID" "the Java pipeline run"
+pause "Press Enter to follow the digest"
 
-step 5 "Fetch the SBOM stored for the same digest"
-info "The OpenShift registry has no referrers API, so the SBOM sits under the tag sha256-<hex>.sbom, the cosign convention."
-SBOM_TAG="sha256-$(printf '%s' "${DIGEST:-sha256:<hex>}" | sed 's/^sha256://').sbom"
-run oras manifest fetch --pretty "${URL:-<IMAGE_URL>}:$SBOM_TAG"
+step 3 "Follow the digest"
+info "await-buildrun hands the built digest on as BUILT_SHA, a name Chains ignores. Only emit-image, after the gate, reports IMAGE_DIGEST."
+follow() {
+    pr="$(run_name "$CLAVIS_NS" "$RUN_ID")"
+    tkn pipelinerun describe "$pr" -n "$CLAVIS_NS" | sed -n '/^Results/,/^Workspaces/p;/^Taskruns/,$p'
+    digest="$(oc get pipelinerun "$pr" -n "$CLAVIS_NS" -o jsonpath='{.status.results[?(@.name=="IMAGE_DIGEST")].value}')"
+}
+act follow
+pause "Press Enter to verify the signature"
+
+step 4 "Verify the signature and the provenance"
+info "Chains signed the reported digest with the cluster's key. cosign reads the public key from the Secret; there is no Rekor and no Fulcio."
+verify() {
+    wait_signed "$CLAVIS_NS" "$pr"
+    registry_login
+    img="$reg/clavis/clavis-java@$digest"
+    # cosign reports its checks on stderr; keep it, and show it if a check fails.
+    cos verify --key "k8s://$CHAINS_NS/signing-secrets" --insecure-ignore-tlog "$img" \
+        > "$work/sig.json" 2> "$work/cosign.err" || { cat "$work/cosign.err" >&2; return 1; }
+    jq '.[0].critical' "$work/sig.json"
+    cos verify-attestation --key "k8s://$CHAINS_NS/signing-secrets" --insecure-ignore-tlog \
+        --type slsaprovenance "$img" > "$work/att.json" 2> "$work/cosign.err" || { cat "$work/cosign.err" >&2; return 1; }
+    jq -r '.payload | @base64d | fromjson | .predicate | select(.buildType | endswith("/PipelineRun")) |
+          "pipeline: \(.invocation.environment.labels["tekton.dev/pipeline"])",
+          "revision: \(.invocation.parameters["git-revision"])",
+          (.buildConfig.tasks[] | "task: \(.name) \(.status)")' "$work/att.json"
+}
+act verify
+PROVES "the signature verifies against the cluster key, and the provenance names the commit and every task"
+pause "Press Enter to read the SBOM"
+
+step 5 "Read the SBOM stored for the digest"
+info "The registry has no referrers API, so the SBOM sits under the tag sha256-<hex>.sbom."
+sbom() {
+    orasr pull -o "$work/sbom" "$reg/clavis/clavis-java:sha256-${digest#sha256:}.sbom" >/dev/null
+    jq -r '.spdxVersion, "\(.packages | length) packages"' "$work/sbom/sbom.spdx.json"
+    jq -r '[.packages[].externalRefs[]? | select(.referenceType=="purl") | .referenceLocator
+            | capture("^pkg:(?<t>[a-z]+)/").t] | group_by(.) | map("\(.[0]) \(length)") | .[]' "$work/sbom/sbom.spdx.json"
+}
+act sbom
 PROVES "the SBOM is named by the exact gated digest, not by a release tag"
 
 echo

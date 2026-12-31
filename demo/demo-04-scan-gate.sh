@@ -1,15 +1,12 @@
 #!/usr/bin/env bash
 # ============================================================
-# Demo 4: The scan gate and admission control
-# A fixable-CVE image is stopped at the build gate (roxctl,
-# fail-closed). An unsigned image is stopped at admission
-# (the trusted-signer policy in clavis-apps).
+# Demo 4: The scan gate and signed-only admission
+# The build gate fails an image with fixable CVEs (roxctl image check,
+# the same check the pipeline's scan-gate task runs). Admission in
+# clavis-apps refuses an image the Chains key did not sign and admits the
+# digest demo 02 built.
 #
-# Proves: CRC-provable. Both blocks are policy behavior, not
-#   cluster FIPS mode.
-# Status: the Java path (demos 01, 02 and 04) has been run piecewise on
-#   OpenShift Local 4.22.14, not yet end to end as one walkthrough. Read it
-#   without a cluster with --explain.
+# Proves: CRC-provable. Both are policy behavior, not cluster FIPS mode.
 #
 # Run: ./demo-04-scan-gate.sh [--explain]
 # ============================================================
@@ -20,102 +17,64 @@ DEMO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 . "$DEMO_DIR/lib.sh"
 parse_args "$@"
 
+# ubi9/ubi-minimal from 2022: it has fixable Important CVEs today.
+OLD_UBI="registry.access.redhat.com/ubi9/ubi-minimal@sha256:058913b247adb61e488c14ee8ab0f5c8022fd08dc945a9d900a02f32effde5c2"
+
 banner "DEMO 04: Scan gate and admission"
 status_note
-crc_provable "build-stage enforcement, signature admission"
-echo
-
+crc_provable "build-stage enforcement, signed-only admission"
 require_crc
+session
+[ "$EXPLAIN" = "1" ] || trap 'oc delete imagestream gate-probe -n "$CLAVIS_NS" --ignore-not-found >/dev/null || true; cleanup_session' EXIT
 
-APPS_NS="${CLAVIS_APPS_NS:-clavis-apps}"
-# ubi9/ubi-minimal 9.0.0 (2022): fixable Important CVEs since. Imported into the
-# internal registry, where every image the gate sees lives.
-VULN_SOURCE="${CLAVIS_VULN_SOURCE:-registry.access.redhat.com/ubi9/ubi-minimal@sha256:058913b247adb61e488c14ee8ab0f5c8022fd08dc945a9d900a02f32effde5c2}"
-UNSIGNED_IMAGE="${CLAVIS_UNSIGNED_IMAGE:-registry.access.redhat.com/ubi10/ubi-minimal:10.3@sha256:e4afdd8e55559329964e4935c83bfe0dafe65dd3ece550c4e5f531127b6c31ae}"
-if [ "$EXPLAIN" != "1" ]; then
-    : "${CLAVIS_SIGNED_IMAGE:?set CLAVIS_SIGNED_IMAGE to the repo@sha256 digest demo 02 produced}"
-fi
-UNSIGNED_NAME="clavis-probe-unsigned-$$"
-SIGNED_NAME="clavis-probe-signed-$$"
-work="$(mktemp -d)"
-chmod 700 "$work"
-cleanup() {
-    oc delete deployment "$UNSIGNED_NAME" "$SIGNED_NAME" -n "$APPS_NS" --ignore-not-found --wait=false >/dev/null 2>&1 || true
-    oc delete imagestream clavis-gate-probe -n "$CLAVIS_NS" --ignore-not-found >/dev/null 2>&1 || true
-    rm -rf "$work"
+step 1 "Confirm the gate is armed"
+info "roxctl image check passes everything when no enforced build-stage policy exists, so check the policies first."
+armed() {
+    oc get securitypolicy -n stackrox \
+        -o custom-columns='NAME:.metadata.name,STAGES:.spec.lifecycleStages,ENFORCE:.spec.enforcementActions,ACCEPTED:.status.conditions[?(@.type=="AcceptedByCentral")].status'
+    oc get securitypolicy clavis-fixable-cve-build-gate -n stackrox \
+        -o jsonpath='{.status.conditions[?(@.type=="AcceptedByCentral")].status} {.spec.enforcementActions}' |
+        grep -q 'True.*FAIL_BUILD_ENFORCEMENT'
 }
-trap cleanup EXIT
+act armed
+PROVES "the gate is armed before anyone trusts a pass"
+pause "Press Enter to check an old image"
 
-step 1 "Confirm Central has an enforced build-stage policy"
-info "roxctl image check exits 0 when no enforced build-stage policy exists, so an empty Central passes everything."
-info "Check this first; it is the failure mode that looks like success. The policies are SecurityPolicy resources from clavis-gitops/stackrox/policies."
-run oc get securitypolicy -n stackrox \
-    -o custom-columns='NAME:.metadata.name,STAGES:.spec.lifecycleStages,ENFORCE:.spec.enforcementActions,ACCEPTED:.status.conditions[?(@.type=="AcceptedByCentral")].status'
-if [ "$EXPLAIN" != "1" ]; then
-    gate_state="$(oc get securitypolicy clavis-fixable-cve-build-gate -n stackrox \
-        -o jsonpath='{.status.conditions[?(@.type=="AcceptedByCentral")].status} {.spec.enforcementActions}')"
-    case "$gate_state" in
-        True*FAIL_BUILD_ENFORCEMENT*) ok "the fixable-CVE build gate is accepted by Central and enforced" ;;
-        *) fail "the build gate is not armed ($gate_state). Run clavis-gitops/stackrox/bootstrap.sh."; exit 1 ;;
-    esac
-fi
-PROVES "the gate is armed before it is trusted"
-pause "Press Enter to scan a vulnerable image"
-
-step 2 "Scan an image with fixable CVEs"
-info "An old UBI base, imported into the internal registry. The gate runs the same roxctl, token and CA as the pipeline task."
-run oc import-image clavis-gate-probe:old -n "$CLAVIS_NS" --from="$VULN_SOURCE" --confirm
-VULN_IMAGE="$CLAVIS_REGISTRY/$CLAVIS_NS/clavis-gate-probe@${VULN_SOURCE#*@}"
-show "roxctl image check --endpoint $CLAVIS_CENTRAL --image $VULN_IMAGE --namespace $CLAVIS_NS"
-if [ "$EXPLAIN" = "1" ]; then
-    info "Expected: a violation table naming 'clavis: fixable Important or Critical CVE', non-zero exit."
-else
-    oc get secret central-tls -n stackrox -o jsonpath='{.data.ca\.pem}' | base64 -d >"$work/ca.pem"
-    rc=0
-    out="$(ROX_API_TOKEN="$(oc get secret stackrox-roxctl-token -n "$CLAVIS_NS" -o jsonpath='{.data.token}' | base64 -d)" \
-        ROX_CA_CERT_FILE="$work/ca.pem" \
-        roxctl image check --endpoint "$CLAVIS_CENTRAL" --image "$VULN_IMAGE" --namespace "$CLAVIS_NS" \
-        --send-notifications=false --output table 2>&1)" || rc=$?
-    printf '%s\n' "$out" | tail -25
-    if [ "$rc" -eq 0 ]; then
-        fail "The gate passed a vulnerable image. Check the build-stage policy in Central."
-        exit 1
+step 2 "Check an image with fixable CVEs"
+info "A 2022 UBI image, imported into the internal registry where the gate looks. Same roxctl, token and CA as the pipeline task."
+gate() {
+    oc import-image gate-probe:old -n "$CLAVIS_NS" --from="$OLD_UBI" --confirm | sed -n 1p
+    if rox image check --image "$INTERNAL_REG/$CLAVIS_NS/gate-probe@${OLD_UBI#*@}" --namespace "$CLAVIS_NS" \
+        --send-notifications=false --output table > "$work/old.txt" 2>&1; then
+        echo "the gate passed a vulnerable image"; return 1
     fi
-    if ! printf '%s\n' "$out" | grep -q 'clavis: fixable Important or Critical CVE'; then
-        fail "roxctl exited $rc but the output does not name the build-gate policy. This may be an auth, network or scanner error."
-        exit 1
-    fi
-    ok "the gate failed the image on the clavis build-gate policy (exit $rc)"
-fi
-PROVES "a fixable CVE stops the pipeline before any digest is emitted"
+    grep -E '^ERROR:' "$work/old.txt" | sed 's/ - Possible remediation.*//'
+    grep -q "$GATE_POLICY" "$work/old.txt"
+}
+act gate
+PROVES "a fixable Important CVE fails the check, so the pipeline emits no digest and Chains signs nothing"
 pause "Press Enter to test admission"
 
 step 3 "Deploy an image the Chains key did not sign"
-info "clavis-apps admits only images whose cosign signature verifies against the Tekton Chains public key."
-show "oc create deployment $UNSIGNED_NAME --image=$UNSIGNED_IMAGE -n $APPS_NS"
-if [ "$EXPLAIN" = "1" ]; then
-    info "Expected: the StackRox admission webhook denies it, naming 'clavis: image not signed by the Chains key'."
-else
-    rc=0
-    out="$(oc create deployment "$UNSIGNED_NAME" --image="$UNSIGNED_IMAGE" -n "$APPS_NS" 2>&1)" || rc=$?
-    printf '%s\n' "$out" | head -12
-    if [ "$rc" -eq 0 ]; then
-        fail "Admission allowed an unsigned image. Check the policy enforcement action. The deployment is being deleted."
-        exit 1
+info "Server-side dry runs: admission decides exactly as for a real create, and nothing is left behind."
+unsigned() {
+    if oc create deployment unsigned-probe -n "$APPS_NS" --image="$UNSIGNED_IMAGE" --dry-run=server > "$work/unsigned.txt" 2>&1; then
+        echo "admission allowed an unsigned image"; return 1
     fi
-    if ! printf '%s\n' "$out" | grep -q 'clavis: image not signed by the Chains key'; then
-        fail "The request failed (exit $rc) but the output shows no trusted-signer denial. This may be an RBAC or API error."
-        exit 1
-    fi
-    ok "admission denied the unsigned image (exit $rc)"
-fi
-PROVES "only images signed with the clavis key may run"
-pause "Press Enter to deploy the signed image"
+    grep -E 'denied|^Policy:|is not verified' "$work/unsigned.txt"
+    grep -q 'clavis: image not signed by the Chains key' "$work/unsigned.txt"
+}
+act unsigned
+PROVES "an image without the clavis signature does not run in clavis-apps"
+pause "Press Enter to deploy the signed digest"
 
-step 4 "Deploy the signed image"
-info "The digest demo 02 emitted, signed by Chains after the gate passed."
-SIGNED_IMAGE="${CLAVIS_SIGNED_IMAGE:-<repo@digest from demo 02>}"
-run oc create deployment "$SIGNED_NAME" --image="$SIGNED_IMAGE" -n "$APPS_NS"
+step 4 "Deploy the signed digest"
+info "The newest digest the Java pipeline reported, signed by Chains after the gate passed."
+signed() {
+    oc create deployment signed-probe -n "$APPS_NS" --dry-run=server \
+        --image="$INTERNAL_REG/$CLAVIS_NS/clavis-java@$(signed_digest "$CLAVIS_NS")"
+}
+act signed
 PROVES "the same cluster admits the gated, signed digest"
 
 echo

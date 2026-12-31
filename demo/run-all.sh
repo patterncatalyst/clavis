@@ -3,8 +3,8 @@
 # Runs the six demo-control scripts in order with section banners and
 # Enter-to-continue waits.
 #
-# Status: not yet run end to end. The cluster steps need OpenShift Local.
-# Use --explain to read the whole
+# Run end to end on OpenShift Local 4.22.14, on a cluster already
+# bootstrapped (step 1 also brings one up). Use --explain to read the whole
 # walkthrough without a cluster.
 #
 # Usage:
@@ -52,7 +52,7 @@ fi
 
 # Registry: "num|script|title|proof"
 DEMOS=(
-  "1|demo-01-bootstrap.sh|Bootstrap OpenShift Local, operators, Secrets|CRC-provable"
+  "1|demo-01-bootstrap.sh|Bring up and check the platform|CRC-provable"
   "2|demo-02-build-sign-java.sh|Build, scan, sign the Java image|CRC-provable"
   "3|demo-03-airgap-python.sh|Air-gapped Python build|CRC-provable (gap simulated)"
   "4|demo-04-scan-gate.sh|Scan gate and admission|CRC-provable"
@@ -61,7 +61,7 @@ DEMOS=(
 )
 
 if [ "$LIST" = "1" ]; then
-    printf '%b\n' "${BOLD}Steps:${RESET}"
+    printf '%sSteps:%s\n' "$BOLD" "$RESET"
     for d in "${DEMOS[@]}"; do
         IFS='|' read -r n _ title proof <<< "$d"
         printf "  %-3s %-45s %s\n" "$n" "$title" "$proof"
@@ -81,12 +81,15 @@ for d in "${DEMOS[@]}"; do
     if [ -z "$ONLY" ] && [ "$n" -lt "$FROM" ]; then continue; fi
 
     banner "STEP $n: $title"
+    t0=$(date +%s)
     if [ -n "$EXPLAIN_FLAG" ]; then
         "$DEMO_DIR/$script" "$EXPLAIN_FLAG"
     else
         "$DEMO_DIR/$script"
     fi
     rc=$?
+    t=$(( $(date +%s) - t0 ))
+    [ -n "$EXPLAIN_FLAG" ] || note "Step $n took $((t / 60))m$((t % 60))s (time at its prompts included)"
     if [ "$rc" -ne 0 ]; then
         fail "Step $n exited with status $rc. Fix it, then resume with: ./run-all.sh --from $n"
         exit "$rc"

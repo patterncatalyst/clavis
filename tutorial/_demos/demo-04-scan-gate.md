@@ -2,8 +2,8 @@
 title: "Demo 04: Scan and admission gate"
 demo_number: "04"
 status: "CRC-provable"
-runtime: "StackRox 5.0.2 / roxctl / admission controller"
-time: "~15 min"
+runtime: "RHACS 5.0.2 / roxctl / admission controller"
+time: "under 10 s"
 demo_script: "demo-04-scan-gate.sh"
 run_command: "./demo-04-scan-gate.sh"
 cluster_required: true
@@ -13,31 +13,52 @@ next_url: "/demos/demo-05-deliver-canary/"
 next_title: "Demo 05: Deliver and canary rollout"
 ---
 
-Two controls stop a bad image. The build gate rejects a fixable CVE before signing, and the admission controller rejects an unsigned image at deploy time.
-
-<div class="callout">
-  <p class="callout__title">Not yet run, needs a live cluster</p>
-  <p>This step runs on OpenShift Local. The script and narration are written and reviewed, but the commands below have not been run end to end yet; the captured output lands once they have.</p>
-</div>
+Two gates stand between a build and a running pod. The scan gate fails an image with a fixable Important or Critical CVE before any digest is reported. Admission in `clavis-apps` refuses any image the Chains key did not sign. This step shows each gate refuse what it should and admit what it should.
 
 ## What the script does
 
-1. `roxctl image check --image <image>@<digest>` on a clean image. Exits 0.
-2. The same command on an image with a fixable critical CVE. Exits non-zero and the pipeline stops before `emit-image`.
-3. List the enforced policies in Central (Platform Configuration, Policy Management). Confirms a build-stage fixable-CVE policy is set to fail the build.
-4. `oc run unsigned --image=<registry>/unsigned:test`. Tries to deploy an image Chains never signed.
-5. `oc get events` in the namespace. Shows the admission denial from the Trusted image signers policy.
-6. `oc run signed --image=<image>@<digest>`. The signed, gated image is admitted.
+| Step | Commands | Result |
+|---|---|---|
+| 1 | `oc get securitypolicy -n stackrox` | Both clavis policies accepted by Central and enforced; the script stops if the build gate is not armed |
+| 2 | `oc import-image` of a 2022 UBI image, `roxctl image check` | The check fails on the clavis policy; the image stream is deleted on exit |
+| 3 | `oc create deployment --dry-run=server` with an unsigned UBI image | RHACS admission denies it |
+| 4 | the same dry run with the newest signed digest | Admitted |
+
+The admission checks are server-side dry runs: admission decides exactly as for a real create, and nothing is left behind.
+
+## Captured output
+
+```text
+Step 1: Confirm the gate is armed
+NAME                            STAGES     ENFORCE                       ACCEPTED
+clavis-fixable-cve-build-gate   [BUILD]    [FAIL_BUILD_ENFORCEMENT]      True
+clavis-trusted-signer           [DEPLOY]   [SCALE_TO_ZERO_ENFORCEMENT]   True
+
+Step 2: Check an image with fixable CVEs
+imagestream.image.openshift.io/gate-probe imported
+ERROR:	failed policies found: 2 policies violated that are failing the check
+ERROR:	Policy "Fixable Severity at least Important"
+ERROR:	Policy "clavis: fixable Important or Critical CVE"
+ERROR:	checking image failed: failed policies found: 2 policies violated that are failing the check
+
+Step 3: Deploy an image the Chains key did not sign
+error: failed to create deployment: admission webhook "policyeval.stackrox.io" denied the request:
+Policy: clavis: image not signed by the Chains key
+    - Container 'ubi-minimal' image signature is not verified by the specified signature integration(s).
+
+Step 4: Deploy the signed digest
+deployment.apps/signed-probe created (server dry run)
+```
 
 ## What to watch
 
-- The negative test fails closed: a gate that passes the CVE image means no enforced policy exists.
-- The denial message names the Trusted image signers policy.
-- The signed digest runs and the unsigned one does not.
+- An empty Central passes every image, which is why step 1 checks the policies before step 2 trusts the result.
+- The check names the clavis policy; a failure for any other reason stops the script instead of counting as a gate.
+- The denial names the policy and says the signature did not verify.
 
 ## CRC-provable vs needs a FIPS cluster
 
-All of this step is CRC-provable.
+All of this step is CRC-provable. Both gates are policy behavior and do not depend on the node's crypto mode.
 
 ## Reference
 

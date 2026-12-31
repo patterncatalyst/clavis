@@ -1,5 +1,17 @@
 # CRC 5 bring-up checklist (deferred review findings)
 
+**Resolved 2026-12-31.** The demo scripts were rebuilt from the verified module
+commands and run end to end with `run-all.sh` on CRC 4.22.14 (709 s). Each item
+below is handled: operators via `install-operators.sh`; `oc` resolved in
+`lib.sh`; no `crc config set` on a running VM; cosign/oras via the registry
+route; transfer via `make-bundle.sh`/`ingest-bundle.sh`/`publish.sh` with a
+tamper-then-reject step; offline bundle checksum in `stackrox/bootstrap.sh`;
+Chains config from `infrastructure/tektonconfig.yaml`; egress proved by
+`verify-airgap.sh`; delivery via `clavis-delivery` Argo CD (no `argocd --core`,
+no `--watch`, revert instead of undo); roxctl via the `rox` wrapper (CA +
+token in env only); Sensor restart after `crc start`; SHA guards
+(`valid_sha`); no `curl -sk`. Kept below for the record.
+
 Cluster-dependent findings from the dual review (secops + devops) of the
 walkthrough demo. These need a live CRC 5 cluster to verify, so they are fixed
 during bring-up, not blind-edited now. The cluster-independent findings were
