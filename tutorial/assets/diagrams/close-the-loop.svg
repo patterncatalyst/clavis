@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 460" font-family="'Red Hat Text', system-ui, sans-serif" role="img">
+<defs><marker id="a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#555"/></marker><marker id="am" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#b8650a"/></marker></defs>
+<rect x="20" y="30" width="1160" height="130" rx="12" fill="#fafafa" stroke="#ddd"/>
+<text x="32" y="50" font-size="12" font-weight="700" fill="#888">commons-text 1.9: CVE-2022-42889, Critical, fixed in 1.10.0</text>
+<rect x="20" y="190" width="1160" height="250" rx="12" fill="#fafafa" stroke="#ddd"/>
+<text x="32" y="210" font-size="12" font-weight="700" fill="#888">commons-text 1.15.0: the fix, timed from build start</text>
+<rect x="40" y="70" width="220" height="70" rx="9" fill="#ffffff" stroke="#111111" stroke-width="2"/>
+<text x="150.0" y="103.0" font-size="13.5" font-weight="700" fill="#111111" text-anchor="middle">build the commit</text>
+<text x="150.0" y="120.0" font-size="11.5" fill="#555555" text-anchor="middle">Shipwright + SBOM</text>
+<rect x="340" y="70" width="240" height="70" rx="9" fill="#fff8ef" stroke="#e8870c" stroke-width="2"/>
+<text x="460.0" y="103.0" font-size="13.5" font-weight="700" fill="#111111" text-anchor="middle">scan gate fails</text>
+<text x="460.0" y="120.0" font-size="11.5" fill="#555555" text-anchor="middle">fixable Critical CVE</text>
+<rect x="660" y="70" width="300" height="70" rx="9" fill="#f4f4f4" stroke="#888888" stroke-width="1.5"/>
+<text x="810.0" y="103.0" font-size="13.5" font-weight="700" fill="#111111" text-anchor="middle">no digest emitted</text>
+<text x="810.0" y="120.0" font-size="11.5" fill="#555555" text-anchor="middle">nothing signed or delivered</text>
+<rect x="40" y="230" width="220" height="70" rx="9" fill="#ffffff" stroke="#111111" stroke-width="2"/>
+<text x="150.0" y="263.0" font-size="13.5" font-weight="700" fill="#111111" text-anchor="middle">build + gate pass</text>
+<text x="150.0" y="280.0" font-size="11.5" fill="#555555" text-anchor="middle">digest emitted</text>
+<rect x="340" y="230" width="240" height="70" rx="9" fill="#f1f5f9" stroke="#64748b" stroke-width="2"/>
+<text x="460.0" y="263.0" font-size="13.5" font-weight="700" fill="#111111" text-anchor="middle">Chains signs</text>
+<text x="460.0" y="280.0" font-size="11.5" fill="#555555" text-anchor="middle">promotion commit</text>
+<rect x="660" y="230" width="240" height="70" rx="9" fill="#f1f5f9" stroke="#64748b" stroke-width="2"/>
+<text x="780.0" y="263.0" font-size="13.5" font-weight="700" fill="#111111" text-anchor="middle">canary at 50%</text>
+<text x="780.0" y="280.0" font-size="11.5" fill="#555555" text-anchor="middle">Tempo: traffic per pod</text>
+<rect x="960" y="230" width="200" height="70" rx="9" fill="#ffffff" stroke="#111111" stroke-width="2"/>
+<text x="1060.0" y="263.0" font-size="13.5" font-weight="700" fill="#111111" text-anchor="middle">promote</text>
+<text x="1060.0" y="280.0" font-size="11.5" fill="#555555" text-anchor="middle">to 100%</text>
+<rect x="660" y="350" width="500" height="70" rx="9" fill="#fff8ef" stroke="#e8870c" stroke-width="2"/>
+<text x="910.0" y="383.0" font-size="13.5" font-weight="700" fill="#111111" text-anchor="middle">re-scan the running digest: clean</text>
+<text x="910.0" y="400.0" font-size="11.5" fill="#555555" text-anchor="middle">the loop is closed; the clock stops</text>
+<rect x="40" y="350" width="540" height="70" rx="9" fill="#f4f4f4" stroke="#888888" stroke-width="1.5"/>
+<text x="310.0" y="383.0" font-size="13.5" font-weight="700" fill="#111111" text-anchor="middle">the same path when the finding comes from</text>
+<text x="310.0" y="400.0" font-size="11.5" fill="#555555" text-anchor="middle">a fresh vulnerability bundle on a running image</text>
+<path d="M260,105 L340,105" fill="none" stroke="#555" stroke-width="2" marker-end="url(#a)"/>
+<path d="M580,105 L660,105" fill="none" stroke="#555" stroke-width="2" marker-end="url(#a)"/>
+<text x="626.0" y="99.0" font-size="11" fill="#ffffff" stroke="#ffffff" stroke-width="3" paint-order="stroke" text-anchor="middle">exit 1</text>
+<text x="626.0" y="99.0" font-size="11" fill="#555" text-anchor="middle">exit 1</text>
+<path d="M260,265 L340,265" fill="none" stroke="#555" stroke-width="2" marker-end="url(#a)"/>
+<path d="M580,265 L660,265" fill="none" stroke="#555" stroke-width="2" marker-end="url(#a)"/>
+<text x="626.0" y="259.0" font-size="11" fill="#ffffff" stroke="#ffffff" stroke-width="3" paint-order="stroke" text-anchor="middle">sync</text>
+<text x="626.0" y="259.0" font-size="11" fill="#555" text-anchor="middle">sync</text>
+<path d="M900,265 L960,265" fill="none" stroke="#555" stroke-width="2" marker-end="url(#a)"/>
+<path d="M1060,300 L1060,350" fill="none" stroke="#b8650a" stroke-width="2" marker-end="url(#am)"/>
+<text x="1066.0" y="319.0" font-size="11" fill="#ffffff" stroke="#ffffff" stroke-width="3" paint-order="stroke" text-anchor="middle">pod imageID</text>
+<text x="1066.0" y="319.0" font-size="11" fill="#b8650a" text-anchor="middle">pod imageID</text>
+</svg>

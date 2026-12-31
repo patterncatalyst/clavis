@@ -61,6 +61,10 @@ Expected output (install plan names differ on every cluster):
 ==> subscribing to openshift-gitops-operator pinned at openshift-gitops-operator.v1.23.1
 ==> approving InstallPlan install-t7ghj for openshift-gitops-operator.v1.23.1
 ==> openshift-gitops-operator.v1.23.1 Succeeded
+==> waiting for redhat-operators to serve opentelemetry-operator.v0.158.0-202612181007 in channel stable
+==> subscribing to opentelemetry-product pinned at opentelemetry-operator.v0.158.0-202612181007
+==> approving InstallPlan install-2xxbk for opentelemetry-operator.v0.158.0-202612181007
+==> opentelemetry-operator.v0.158.0-202612181007 Succeeded
 ==> waiting for redhat-operators to serve openshift-pipelines-operator-rh.v1.25.0 in channel latest
 ==> subscribing to openshift-pipelines-operator-rh pinned at openshift-pipelines-operator-rh.v1.25.0
 ==> approving InstallPlan install-2bhmk for openshift-pipelines-operator-rh.v1.25.0
@@ -70,13 +74,14 @@ Expected output (install plan names differ on every cluster):
 ==> approving InstallPlan install-rv487 for rhacs-operator.v5.0.2
 ==> rhacs-operator.v5.0.2 Succeeded
 ==> all pinned operators installed
-NAME                                      PHASE
-openshift-gitops-operator.v1.23.1         Succeeded
-openshift-pipelines-operator-rh.v1.25.0   Succeeded
-rhacs-operator.v5.0.2                     Succeeded
+NAME                                           PHASE
+openshift-gitops-operator.v1.23.1              Succeeded
+openshift-pipelines-operator-rh.v1.25.0        Succeeded
+opentelemetry-operator.v0.158.0-202612181007   Succeeded
+rhacs-operator.v5.0.2                          Succeeded
 ```
 
-Each Subscription in `operators/` names a `startingCSV` and sets `installPlanApproval: Manual`. The script installs one operator at a time, approves only the install plan for the pinned version, and waits for it to succeed before it starts the next. The Pipelines operator also installs Tekton Chains and Shipwright, which the later steps use.
+Each Subscription in `operators/` names a `startingCSV` and sets `installPlanApproval: Manual`. The script installs one operator at a time, approves only the install plan for the pinned version, and waits for it to succeed before it starts the next. The Pipelines operator also installs Tekton Chains and Shipwright, which the later steps use. The Red Hat build of OpenTelemetry runs the telemetry collector in [Observe and close the loop]({{ '/docs/observe-and-close/' | relative_url }}).
 
 If the catalog has published a newer release of an operator you already installed, OLM can attach that upgrade to the next install plan. The script then stops instead of approving it. This run had GitOps pinned at v1.23.0 after the catalog had published v1.23.1:
 

@@ -618,6 +618,33 @@ def delivery_path():
     g.emit("delivery-path", 1200, 440, bands=bands, nodes=nodes, edges=edges)
 
 
+def close_the_loop():
+    bands = [
+        {"x": 20, "y": 30, "w": 1160, "h": 130, "label": "commons-text 1.9: CVE-2022-42889, Critical, fixed in 1.10.0", "fill": "#fafafa"},
+        {"x": 20, "y": 190, "w": 1160, "h": 250, "label": "commons-text 1.15.0: the fix, timed from build start", "fill": "#fafafa"},
+    ]
+    nodes = [
+        {"x": 40, "y": 70, "w": 220, "h": 70, "style": "box", "lines": ["build the commit", "Shipwright + SBOM"]},
+        {"x": 340, "y": 70, "w": 240, "h": 70, "style": "accent", "lines": ["scan gate fails", "fixable Critical CVE"]},
+        {"x": 660, "y": 70, "w": 300, "h": 70, "style": "muted", "lines": ["no digest emitted", "nothing signed or delivered"]},
+        {"x": 40, "y": 230, "w": 220, "h": 70, "style": "box", "lines": ["build + gate pass", "digest emitted"]},
+        {"x": 340, "y": 230, "w": 240, "h": 70, "style": "ink", "lines": ["Chains signs", "promotion commit"]},
+        {"x": 660, "y": 230, "w": 240, "h": 70, "style": "ink", "lines": ["canary at 50%", "Tempo: traffic per pod"]},
+        {"x": 960, "y": 230, "w": 200, "h": 70, "style": "box", "lines": ["promote", "to 100%"]},
+        {"x": 660, "y": 350, "w": 500, "h": 70, "style": "accent", "lines": ["re-scan the running digest: clean", "the loop is closed; the clock stops"]},
+        {"x": 40, "y": 350, "w": 540, "h": 70, "style": "muted", "lines": ["the same path when the finding comes from", "a fresh vulnerability bundle on a running image"]},
+    ]
+    edges = [
+        {"x1": 260, "y1": 105, "x2": 340, "y2": 105, "label": ""},
+        {"x1": 580, "y1": 105, "x2": 660, "y2": 105, "label": "exit 1"},
+        {"x1": 260, "y1": 265, "x2": 340, "y2": 265, "label": ""},
+        {"x1": 580, "y1": 265, "x2": 660, "y2": 265, "label": "sync"},
+        {"x1": 900, "y1": 265, "x2": 960, "y2": 265, "label": ""},
+        {"x1": 1060, "y1": 300, "x2": 1060, "y2": 350, "label": "pod imageID", "amber": True},
+    ]
+    g.emit("close-the-loop", 1200, 460, bands=bands, nodes=nodes, edges=edges)
+
+
 SPECS = {
     "airgap-transfer-gate": airgap_transfer_gate,
     "lane-inputs": lane_inputs,
@@ -644,6 +671,7 @@ SPECS = {
     "lightwell-beyond-workshop": lightwell_beyond_workshop,
     "hermetic-build-path": hermetic_build_path,
     "delivery-path": delivery_path,
+    "close-the-loop": close_the_loop,
 }
 
 if __name__ == "__main__":
