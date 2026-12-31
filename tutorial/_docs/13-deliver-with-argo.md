@@ -27,7 +27,7 @@ The admission policy from [Enforce signed-only admission]({{ '/docs/signed-only-
 
 ## Before you start
 
-Finish [The transfer gate and the offline build]({{ '/docs/transfer-gate-and-offline-build/' | relative_url }}); both lanes need a signed digest. The `clavis-java` Deployment you made by hand in module 10 is still running in `clavis-apps`. Run from the GitOps repo, in one shell for the whole module. The `oc argo rollouts` commands use the `kubectl-argo-rollouts` plugin from module 0:
+Finish [Building with no network]({{ '/docs/transfer-gate-and-offline-build/' | relative_url }}); both lanes need a signed digest. The `clavis-java` Deployment you made by hand in module 10 is still running in `clavis-apps`. Run from the GitOps repo, in one shell for the whole module. The `oc argo rollouts` commands use the `kubectl-argo-rollouts` plugin from module 0:
 
 ```bash
 cd "$CLAVIS_HOME/clavis-gitops"

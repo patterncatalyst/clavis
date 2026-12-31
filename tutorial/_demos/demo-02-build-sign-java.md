@@ -3,38 +3,84 @@ title: "Demo 02: Build and sign, Java lane"
 demo_number: "02"
 status: "CRC-provable"
 runtime: "Quarkus / UBI10 openjdk-25 / Shipwright / Tekton Chains"
-time: "~15 min"
+time: "~2 min"
 demo_script: "demo-02-build-sign-java.sh"
 run_command: "./demo-02-build-sign-java.sh"
 cluster_required: true
 prev_url: "/demos/demo-01-bootstrap/"
-prev_title: "Demo 01: Bring up the cluster"
+prev_title: "Demo 01: Bring up the platform"
 next_url: "/demos/demo-03-airgap-python/"
 next_title: "Demo 03: Air-gap transfer and Python build"
 ---
 
-The connected lane builds clavis-java from UBI, gates it, and signs the image only after it passes. This step shows the signature and the SBOM attestation on that digest.
-
-<div class="callout">
-  <p class="callout__title">Not yet run, needs a live cluster</p>
-  <p>This step runs on OpenShift Local. The script and narration are written and reviewed, but the commands below have not been run end to end yet; the captured output lands once they have.</p>
-</div>
+The Java lane builds on a pinned commit and hands one digest from task to task. Only the last task, after the scan gate, reports it, so Chains signs and attests only a gated digest, and the SBOM is stored under that digest's name.
 
 ## What the script does
 
-1. `oc apply -k shipwright/`, then `tekton/` through `clavis-gitops/tools/with-tool-images.sh`, in clavis-java. Loads the Build and the Pipeline, with the SBOM task pinned to the tool digests this cluster built.
-2. `tkn pipeline start clavis-java-build --showlog`. Runs the pipeline.
-3. `create-buildrun` and `await-buildrun`. Shipwright runs buildah and the wait task emits `BUILT_REPO` and `BUILT_SHA`.
-4. `syft-sbom` then `scan-gate`. Syft writes the SBOM, then `roxctl image check` decides.
-5. `emit-image`. Emits `IMAGE_URL` and `IMAGE_DIGEST` only after the gate passed.
-6. `cosign verify --key cosign.pub --insecure-ignore-tlog <image>@<digest>`. Checks the Chains signature.
-7. `cosign verify-attestation --key cosign.pub --insecure-ignore-tlog --type slsaprovenance <image>@<digest>`. Checks the attestation record. Chains is configured with `transparency.enabled=false`, so `--insecure-ignore-tlog` keeps cosign from reaching for Rekor, and there is no Fulcio lookup.
+| Step | Commands | Result |
+|---|---|---|
+| 1 | `oc apply -k shipwright/`, `with-tool-images.sh tekton/ \| oc apply -f -` | The Build, the pipeline and its tasks, with tool images by recorded digest |
+| 2 | `tkn pipeline start clavis-java-build` on `origin/main` (or `CLAVIS_JAVA_SHA`) | A run on one 40-character commit SHA |
+| 3 | `tkn pipelinerun describe` | `IMAGE_DIGEST` and the five tasks in order |
+| 4 | `cosign verify`, `cosign verify-attestation` through the registry's public route | The signature and the provenance for that digest |
+| 5 | `oras pull` of the tag `sha256-<hex>.sbom` | The SPDX SBOM stored for the digest |
+
+## Captured output
+
+Abridged; names and digests differ on every run:
+
+```text
+Step 2: Run the pipeline on a pinned commit
+commit 2d91fa55118b0fa202268928a696fd0736fc9f4a
+PipelineRun started: clavis-java-build-run-9ddvt
+[create-buildrun : create] created BuildRun clavis-java-lwvph
+[await-buildrun : await] built image-registry.openshift-image-registry.svc:5000/clavis/clavis-java@sha256:7848eb64bbf49641946f66596e380b7f83feea2793b25e6fcbfd40318f12f6a6
+...
+  OK: the Java pipeline run succeeded (PipelineRun clavis-java-build-run-9ddvt)
+
+Step 3: Follow the digest
+ NAME           VALUE
+ IMAGE_URL      image-registry.openshift-image-registry.svc:5000/clavis/clavis-java
+ IMAGE_DIGEST   sha256:7848eb64bbf49641946f66596e380b7f83feea2793b25e6fcbfd40318f12f6a6
+
+ NAME                                          TASK NAME         STARTED          DURATION   STATUS
+ clavis-java-build-run-9ddvt-emit-image        emit-image        5 seconds ago    5s         Succeeded
+ clavis-java-build-run-9ddvt-scan-gate         scan-gate         14 seconds ago   8s         Succeeded
+ clavis-java-build-run-9ddvt-syft-sbom         syft-sbom         26 seconds ago   11s        Succeeded
+ clavis-java-build-run-9ddvt-await-buildrun    await-buildrun    1 minute ago     1m6s       Succeeded
+ clavis-java-build-run-9ddvt-create-buildrun   create-buildrun   1 minute ago     6s         Succeeded
+
+Step 4: Verify the signature and the provenance
+{
+  "identity": {
+    "docker-reference": "image-registry.openshift-image-registry.svc:5000/clavis/clavis-java"
+  },
+  "image": {
+    "docker-manifest-digest": "sha256:7848eb64bbf49641946f66596e380b7f83feea2793b25e6fcbfd40318f12f6a6"
+  },
+  "type": "cosign container image signature"
+}
+pipeline: clavis-java-build
+revision: 2d91fa55118b0fa202268928a696fd0736fc9f4a
+task: create-buildrun Succeeded
+task: await-buildrun Succeeded
+task: syft-sbom Succeeded
+task: scan-gate Succeeded
+task: emit-image Succeeded
+
+Step 5: Read the SBOM stored for the digest
+SPDX-2.3
+300 packages
+maven 180
+oci 1
+rpm 119
+```
 
 ## What to watch
 
-- Tasks run in order and `emit-image` starts only after `scan-gate` succeeds.
-- The TaskRun or PipelineRun gains a `chains.tekton.dev/signed=true` annotation.
-- `cosign verify` succeeds against the digest, not a tag.
+- `await-buildrun` reports the built digest as `BUILT_SHA`, which Chains ignores; only `emit-image`, after `scan-gate`, reports `IMAGE_DIGEST`.
+- The digest in the signature and the commit in the provenance match the run.
+- The SBOM tag is derived from the digest, so it can only describe that image.
 
 ## CRC-provable vs needs a FIPS cluster
 

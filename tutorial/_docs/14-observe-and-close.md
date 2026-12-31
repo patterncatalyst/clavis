@@ -49,7 +49,7 @@ rox() {
 ```
 {% endraw %}
 
-The `grep` prints `clusterserviceversion.operators.coreos.com/opentelemetry-operator.v0.158.0-202612181007`. If it prints nothing, your cluster was bootstrapped before the Red Hat build of OpenTelemetry joined the operator list: run `bootstrap/install-operators.sh` again, which installs only what is missing. `signed_digest` is the helper from module 13, and `rox` is the `roxctl` session from [Gate on the scan]({{ '/docs/scan-gate/' | relative_url }}).
+The `grep` prints `clusterserviceversion.operators.coreos.com/opentelemetry-operator.v0.158.0-202612181007`. If it prints nothing, your cluster was bootstrapped before the Red Hat build of OpenTelemetry joined the operator list: run `bootstrap/install-operators.sh` again, which installs only what is missing. `signed_digest` is the helper from module 13, and `rox` is the `roxctl` session from [The scan gate]({{ '/docs/scan-gate/' | relative_url }}).
 
 ## Step 1: Bring up observability
 
