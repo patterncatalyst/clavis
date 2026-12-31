@@ -78,9 +78,8 @@ embed, so it always matches them.
 
 ## Status
 
-Modules 3 to 12 were run on OpenShift Local 4.22.14 and quote the recorded
-output. Modules 13 and 14, delivery with Argo CD and Argo Rollouts and the closing
-re-scan, are drafts marked in-progress.
+Modules 3 to 14 were run on OpenShift Local 4.22.14 and quote the recorded
+output.
 
 ## License
 
