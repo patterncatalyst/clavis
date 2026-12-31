@@ -25,13 +25,16 @@ need tkn     tkn version
 need cosign  sh -c 'cosign version 2>&1 | grep GitVersion'
 need oras    oras version
 need roxctl  roxctl version
-need argocd  argocd version --client --short
 need kubectl-argo-rollouts kubectl-argo-rollouts version --short
 need skopeo  skopeo --version
+need buildah buildah --version
 need podman  podman --version
 need uv      uv --version
 need jq      jq --version
 need git     git --version
+need openssl openssl version
+need curl    curl --version
+need python3 python3 --version
 
 echo "== host"
 row cpus "" "$(getconf _NPROCESSORS_ONLN 2>/dev/null || sysctl -n hw.ncpu)"

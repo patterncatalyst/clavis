@@ -1,12 +1,16 @@
 #!/usr/bin/env bash
 # ============================================================
-# Demo 5: Delivery and canary
-# Argo CD syncs digest-pinned manifests from clavis-gitops.
-# Argo Rollouts runs a canary, then promotes and rolls back.
+# Demo 5: Deliver with Argo CD and Rollouts
+# Promotes the newest signed digest with one commit to the clavis-gitops
+# clone, watches the canary pause at 50%, checks it and promotes it. Then
+# promotes a digest the pipeline never signed, watches admission refuse
+# Argo CD's sync, and rolls back with git revert.
 #
-# Proves: CRC-provable. Digest-pinned sync and canary behavior.
-# Status: not yet run end to end on OpenShift Local. Read it without a
-#   cluster with --explain.
+# The promotions are commits in your clavis-gitops clone; Argo CD reads the
+# Applications from what you apply. Run it on a branch you can throw away.
+#
+# Proves: CRC-provable. Promotion is a commit, traffic moves in steps,
+#   admission checks the delivery controllers, and rollback is a revert.
 #
 # Run: ./demo-05-deliver-canary.sh [--explain]
 # ============================================================
@@ -17,39 +21,111 @@ DEMO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 . "$DEMO_DIR/lib.sh"
 parse_args "$@"
 
-banner "DEMO 05: Deliver by digest, canary, rollback"
+banner "DEMO 05: Deliver, canary, rollback"
 status_note
-crc_provable "GitOps sync by digest, canary promote and rollback"
-echo
-
+crc_provable "promotion by commit, paused canary, admission at sync, revert"
 require_crc
+gitops_ready
 
-step 1 "Create the Argo CD Application"
-info "The Application points at clavis-gitops. Its manifests reference images by digest, never by tag."
-run oc apply -f "$CLAVIS_HOME/clavis-gitops/argocd/application.yaml" -n openshift-gitops
-run oc get application -n openshift-gitops
-PROVES "the cluster state is whatever Git says it is"
-pause "Press Enter to sync"
+step 1 "Delivery as it stands"
+info "The clavis Argo CD and the Rollouts controller run in clavis-delivery, where RHACS admission checks them."
+state() {
+    oc apply -k "$GITOPS/argocd/" | applied
+    oc get application -n clavis-delivery
+    oc argo rollouts list rollouts -n "$APPS_NS"
+}
+act state
+pause "Press Enter to promote the new digest"
 
-step 2 "Sync"
-run argocd app sync clavis --core
-run argocd app wait clavis --core --health
-PROVES "intent: the running image digest matches the digest in Git. No comparison is made here; compare the digests in the next output by eye"
-run oc get deploy,rollout -n "$CLAVIS_NS" -o wide
+step 2 "Promote the newest signed digest"
+info "One commit changes the digest in the Application. The Rollout starts one pod on it and pauses."
+promote() {
+    digest="$(signed_digest "$CLAVIS_NS")"
+    valid_digest "$digest"
+    old="$(oc get rollout clavis-java -n "$APPS_NS" -o jsonpath='{.status.stableRS}')"
+    promote_to "$INTERNAL_REG/$CLAVIS_NS/clavis-java@$digest" "promote clavis-java ${digest:7:12}"
+    oc apply -k "$GITOPS/argocd/" | applied
+    oc wait rollout/clavis-java -n "$APPS_NS" --for=jsonpath='{.status.phase}'=Paused --timeout=180s
+    oc argo rollouts get rollout clavis-java -n "$APPS_NS" --no-color | sed -n '1,11p'
+}
+act promote
+PROVES "a promotion is a commit, and the canary waits for a decision"
+pause "Press Enter to check the canary and promote"
 
-step 3 "Roll a new digest through the canary"
-info "Commit the new IMAGE_DIGEST from demo 02 into clavis-gitops. Argo CD syncs; Rollouts shifts traffic in steps."
-show "git -C clavis-gitops commit -am 'chore: bump clavis-java digest'"
-run oc argo rollouts get rollout clavis-java -n "$CLAVIS_NS" --watch
-pause "Press Enter to promote"
-run oc argo rollouts promote clavis-java -n "$CLAVIS_NS"
-PROVES "traffic moves to the new digest in steps, not all at once"
+step 3 "Check the canary and promote"
+decide() {
+    canary="$(oc get rollout clavis-java -n "$APPS_NS" -o jsonpath='{.status.currentPodHash}')"
+    ready="$(oc exec -n "$APPS_NS" "$(oc get pod -n "$APPS_NS" -l rollouts-pod-template-hash="$canary" -o name | sed -n 1p)" \
+        -- curl -sf localhost:8080/q/health/ready)"
+    jq -c . <<<"$ready"
+    jq -e '.status == "UP"' <<<"$ready" >/dev/null || { fail "the canary is not ready"; return 1; }
+    oc argo rollouts promote clavis-java -n "$APPS_NS"
+    oc argo rollouts status clavis-java -n "$APPS_NS" --timeout 180s
+    oc wait pod -n "$APPS_NS" -l rollouts-pod-template-hash="$old" --for=delete --timeout=120s
+}
+act decide
+PROVES "the new digest serves all traffic only after someone looked at it"
+pause "Press Enter to promote the wrong digest"
 
-step 4 "Roll back"
-info "Push a digest that fails its analysis or abort the rollout."
-run oc argo rollouts abort clavis-java -n "$CLAVIS_NS"
-run oc argo rollouts undo clavis-java -n "$CLAVIS_NS"
-PROVES "a bad release returns to the last good digest"
+step 4 "Promote a digest the pipeline never signed"
+info "A digest copied from the wrong place. Argo CD syncs it; RHACS admission refuses the patch."
+wrong() {
+    stable="$(oc get rollout clavis-java -n "$APPS_NS" -o jsonpath='{.status.stableRS}')"
+    promote_to "$UNSIGNED_IMAGE" "promote clavis-java (wrong digest)"
+    oc apply -k "$GITOPS/argocd/" | applied
+    refused=""
+    for _ in $(seq 40); do
+        refused="$(sync_failure "$UNSIGNED_IMAGE")"
+        [ -n "$refused" ] && break
+        sleep 3
+    done
+    [ -n "$refused" ] || { fail "no failed sync of the unsigned image after two minutes"; return 1; }
+    oc get application clavis-java -n clavis-delivery
+    grep -E '^Policy:|is not verified' <<<"$refused" || true
+    grep -q 'clavis: image not signed by the Chains key' <<<"$refused" ||
+        { fail "the sync failed for another reason"; return 1; }
+    [ "$(oc get rollout clavis-java -n "$APPS_NS" -o jsonpath='{.status.stableRS}')" = "$stable" ] ||
+        { fail "the stable ReplicaSet changed"; return 1; }
+    oc argo rollouts list rollouts -n "$APPS_NS"
+}
+# If the script stops while the wrong digest is HEAD, say how to undo it.
+wrong_hint() {
+    [ "$(git -C "$GITOPS" log -1 --format=%s)" = "promote clavis-java (wrong digest)" ] || return 0
+    warn "the wrong-digest commit is still HEAD; undo it with: git -C $GITOPS revert --no-edit HEAD && oc apply -k $GITOPS/argocd/"
+}
+[ "$EXPLAIN" = "1" ] || trap wrong_hint EXIT
+act wrong
+PROVES "the delivery controllers cannot run an unsigned image either; the running pods never changed"
+pause "Press Enter to roll back"
+
+step 5 "Roll back with git revert"
+info "The revert puts the signed digest back in git. Ending the failed sync stops Argo CD retrying the unsigned one."
+rollback() {
+    [ "$(git -C "$GITOPS" log -1 --format=%s)" = "promote clavis-java (wrong digest)" ] ||
+        { fail "HEAD of $GITOPS is not the wrong-digest commit; not reverting"; return 1; }
+    git -C "$GITOPS" revert --no-edit HEAD | sed -n 1p
+    oc apply -k "$GITOPS/argocd/" | applied
+    if [ "$(oc get application clavis-java -n clavis-delivery -o jsonpath='{.status.operationState.phase}')" = Running ]; then
+        oc patch application clavis-java -n clavis-delivery --type merge \
+            -p '{"status":{"operationState":{"phase":"Terminating"}}}'
+    fi
+    synced=""
+    for _ in $(seq 40); do
+        synced="$(oc get application clavis-java -n clavis-delivery -o jsonpath='{.status.sync.status}/{.status.operationState.phase}')"
+        case "$synced" in Synced/Running|Synced/Terminating) ;; Synced/*) break ;; esac
+        sleep 3
+    done
+    oc get application clavis-java -n clavis-delivery \
+        -o 'custom-columns=NAME:.metadata.name,SYNC:.status.sync.status,HEALTH:.status.health.status,LAST-SYNC:.status.operationState.phase'
+    case "$synced" in
+        Synced/Running|Synced/Terminating) fail "clavis-java is still syncing ($synced)"; return 1 ;;
+        Synced/*) ;;
+        *) fail "clavis-java is not back in sync (${synced:-unknown})"; return 1 ;;
+    esac
+}
+act rollback
+trap - EXIT
+PROVES "a bad promotion is undone by reverting its commit"
 
 echo
 ok_final "Delivery shown. Next: ./demo-06-observe-close.sh"
