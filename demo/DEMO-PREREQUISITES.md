@@ -1,7 +1,7 @@
 # Demo Prerequisites
 
-The clavis walkthrough runs on one OpenShift Local node. It has not
-been run end to end yet; this page lists what the run needs.
+The clavis walkthrough runs on one OpenShift Local node. `check-prereqs.sh`
+checks the tools below and the cluster.
 
 ## Host
 
@@ -9,48 +9,54 @@ been run end to end yet; this page lists what the run needs.
 |---|---|---|
 | CPU | 12 vCPU | Builds, the scanner, GitOps and observability share one node |
 | RAM | 32 GB for CRC | StackRox Central and Scanner are the largest consumers |
-| Disk | 200 GB | Registry, package mirror and image layers |
+| Disk | 100 GB at least; more is better | Registry, package mirror and image layers. The recorded run used a 100 GB disk at 88 GB; each build adds image layers |
 
 You need a Red Hat pull secret from the OpenShift Local download page. Pass it
 to `crc start` when prompted. Keep the file out of the repo.
 
-Tools on the PATH: `crc`, `oc`, `tkn`, `cosign`, `oras`, `roxctl`, `argocd`,
-the `oc argo rollouts` plugin, `uv`, `podman`, `git`. The scripts target bash
-on Linux and macOS.
+Tools on the PATH: `crc`, `oc`, `tkn`, `cosign`, `oras`, `roxctl`, the
+`oc argo rollouts` plugin (`kubectl-argo-rollouts`), `skopeo`, `buildah`,
+`podman`, `uv`, `jq`, `git`, `openssl`, `curl`, `python3`. The scripts target
+bash on Linux; they use GNU `sed -i` and `date -d`.
 
 ## Pinned operators
 
-Each operator installs from a Subscription with Manual approval and a
-`startingCSV`. Only the named InstallPlan is approved.
+`clavis-gitops/bootstrap/install-operators.sh` installs each operator from a
+Subscription with Manual approval and a `startingCSV`, and approves only the
+named InstallPlan.
 
 | Operator | Pin |
 |---|---|
-| OpenShift Pipelines (Tekton, Chains) | from the survey pins in the tutorial |
-| Shipwright Builds | v0.20.0 conventions |
-| Red Hat Advanced Cluster Security (StackRox) | 5.0.2 (roxctl must match Central) |
-| OpenShift GitOps (Argo CD) | from the survey pins |
-| Argo Rollouts | from the survey pins |
+| OpenShift GitOps (Argo CD, Argo Rollouts) | `openshift-gitops-operator.v1.23.1` |
+| OpenShift Pipelines (Tekton, Chains, Shipwright) | `openshift-pipelines-operator-rh.v1.25.0` |
+| Red Hat build of OpenTelemetry | `opentelemetry-operator.v0.158.0-202612181007` |
+| Red Hat Advanced Cluster Security | `rhacs-operator.v5.0.2` (roxctl must match Central) |
 
-The tutorial chapter on pins lists exact CSV names. Do not substitute newer
-versions without updating the survey.
+## Secrets
 
-## Secrets to provision
+Step 1 creates every Secret on the cluster through a pipe, so no value is
+written to disk or shown. It prints names only.
 
-Create these from your own shell. Never paste a value into a chat or commit
-one.
-
-| Secret | Holds | Used by |
+| Secret | Holds | Created by |
 |---|---|---|
-| `signing-secrets` | ECDSA key from `infrastructure/signing-key.sh` (`x509.pem`, `cosign.pub`), in the Chains namespace (`openshift-pipelines`), not `clavis` | Tekton Chains (key-based signing, no Rekor, no Fulcio) |
-| `stackrox-roxctl-token` (key `token`) | Central API token with image-check permission | the `scan-gate` task |
-| registry credentials (`config.json`) | push and pull access to the internal registry | build and SBOM tasks |
+| `signing-secrets` in `openshift-pipelines` | the Chains ECDSA P-256 key (`x509.pem`, `cosign.pub`) | `infrastructure/signing-key.sh` |
+| `stackrox-roxctl-token` in each build namespace | a Central API token with the Continuous Integration role | `stackrox/bootstrap.sh` |
+| `clavis-registry-auth` in each build namespace | short-lived registry tokens for the build and SBOM tasks | `infrastructure/registry-auth.sh`, refreshed by every step 1 run |
+| `grafana-proxy-session` in `clavis-observability` | the OAuth proxy's cookie secret | `observability/grafana-proxy-session.sh` |
 
-Key custody: deny `get` and `list` on secrets in the Chains namespace to build ServiceAccounts, rotate and revoke the key per policy, and never export `COSIGN_PASSWORD` into shell history.
+Step 3 creates the transfer signing key on your workstation, in
+`$CLAVIS_HOME/transfer-key` (or `CLAVIS_TRANSFER_KEY_DIR`), if it is not there:
+the private key file is mode 0600, as on a real low side, where it would live
+in an HSM or KMS instead.
 
 ## Offline vulnerability data
 
-Download the scanner vulnerability bundle on a connected host, then import it
-into Central so the high side scores images without network access.
+Download the scanner vulnerability bundle on a connected host and write its
+SHA-256 beside it, then set `CLAVIS_VULN_BUNDLE` to the zip. Step 1 loads it
+through `stackrox/bootstrap.sh` whenever the variable is set, so setting it
+again loads a newer bundle. With the variable unset, step 1 keeps the bundle
+already loaded and shows its checksum; on a cluster with none it stops and
+asks for the variable.
 
 ## What CRC cannot prove
 
@@ -58,5 +64,5 @@ CRC does not run with `fips: true`. The signing, scan gate, admission,
 delivery, air-gap build and remediation loop are provable on CRC. Two
 confirmations are not: that the FIPS module is active on the node, and that
 Java completes TLS 1.3 under FIPS. They are deferred to a real FIPS cluster.
-The static check that the image bundles no crypto of its own does not need a
-FIPS cluster and runs on CRC.
+Step 6 prints the node's `fips_enabled` (0 on CRC) and the command that would
+prove the TLS check on a FIPS cluster.
