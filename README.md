@@ -20,6 +20,7 @@ This repository ties the project together and teaches it:
 | [`tutorial/`](tutorial/) | The hands-on site (Jekyll): step-by-step modules, concept pages, and appendices including Lightwell remediated dependencies |
 | [`presentation/`](presentation/) | The slide deck and its builder |
 | [`demo/`](demo/) | The six-step walkthrough scripts and the presenter guide |
+| [`docs/RENOVATE.md`](docs/RENOVATE.md) | Setting up Renovate, and the token it needs, on your own forks |
 
 ## The four repositories
 
