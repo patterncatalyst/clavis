@@ -27,6 +27,8 @@ Every hands-on module runs commands against your own cluster and compares what y
 
 The commands below are for Linux on x86_64; on macOS, install OpenShift Local with the `.pkg` installer from the same page and download the macOS `roxctl`. You need a workstation with at least 16 CPU threads and 48 GB of RAM, so that 12 vCPUs and 32 GB can go to the VM, and 150 GB of free disk. You also need a free Red Hat Developer account, which is what entitles you to the OpenShift Local download and its pull secret.
 
+The modules run against your clones of the four repositories. To have Renovate open update pull requests on your own forks, follow [Renovate on your own forks](https://github.com/patterncatalyst/clavis/blob/main/docs/RENOVATE.md); it walks through forking, the fine-grained token Renovate needs, and storing it as a repository secret. It is optional for the workshop.
+
 ## Step 1: Install OpenShift Local
 
 Sign in at [developers.redhat.com/products/openshift-local](https://developers.redhat.com/products/openshift-local/overview), download the archive for your platform, and download your pull secret from the same page. Keep the pull secret out of any repository.
